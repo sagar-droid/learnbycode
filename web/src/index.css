@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Default: Cool architectural LIGHT mode (zero cream, gold, purple, or green) */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --surface-0: 245 247 250;     /* #f5f7fa */
+  --surface-1: 255 255 255;     /* #ffffff */
+  --surface-2: 238 242 246;     /* #eef2f6 */
+  --surface-3: 220 226 234;     /* #dce2ea */
+  --surface-4: 195 204 216;     /* #c3ccd8 */
+  --surface-code: 248 250 252;  /* #f8fafc */
+
+  --ink-1: 17 24 39;            /* #111827 */
+  --ink-2: 55 65 81;            /* #374151 */
+  --ink-3: 100 116 139;         /* #64748b */
+  --ink-4: 148 163 184;         /* #94a3b8 */
+
+  --accent: 59 110 184;         /* #3b6eb8 calm steel-blue */
+  --accent-soft: 42 86 150;     /* #2a5696 */
+  --accent-muted: 232 240 250;  /* #e8f0fa */
+  --accent-fg: 255 255 255;
+
+  --cta-bg: 23 31 45;           /* crisp dark graphite primary button */
+  --cta-hover: 38 49 69;
+  --cta-fg: 255 255 255;
+
+  --danger-bg: 254 242 242;     /* #fef2f2 */
+  --danger-border: 248 196 196; /* #f8c4c4 */
+  --danger-text: 153 27 27;     /* #991b1b */
+  --danger-icon: 185 28 28;     /* #b91c1c */
+}
+
+/* Dark mode: Calm graphite + muted steel-blue */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --surface-0: 15 17 21;        /* #0f1115 */
+  --surface-1: 21 24 32;        /* #151820 */
+  --surface-2: 28 33 44;        /* #1c212c */
+  --surface-3: 36 42 55;        /* #242a37 */
+  --surface-4: 49 57 74;        /* #31394a */
+  --surface-code: 17 20 27;     /* #11141b */
+
+  --ink-1: 241 245 249;         /* #f1f5f9 */
+  --ink-2: 203 213 225;         /* #cbd5e1 */
+  --ink-3: 148 163 184;         /* #94a3b8 */
+  --ink-4: 100 116 139;         /* #64748b */
+
+  --accent: 123 167 224;        /* #7ba7e0 */
+  --accent-soft: 147 184 232;   /* #93b8e8 */
+  --accent-muted: 37 51 74;     /* #25334a */
+  --accent-fg: 15 17 21;
+
+  --cta-bg: 241 245 249;        /* crisp light silver-white button */
+  --cta-hover: 255 255 255;
+  --cta-fg: 15 17 21;
+
+  --danger-bg: 48 24 28;
+  --danger-border: 112 52 60;
+  --danger-text: 252 202 202;
+  --danger-icon: 248 113 113;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: rgb(var(--surface-0));
+  color: rgb(var(--ink-1));
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgb(var(--surface-4));
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(var(--ink-4));
+}
+
+.cm-editor {
+  height: 100%;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;
+  font-size: 14px;
+  line-height: 1.65;
+  background-color: rgb(var(--surface-code)) !important;
+  color: rgb(var(--ink-1)) !important;
+}
+
+.cm-editor .cm-content {
+  padding: 14px 0;
+  caret-color: rgb(var(--accent)) !important;
+}
+
+.cm-editor .cm-cursor {
+  border-left-color: rgb(var(--accent)) !important;
+}
+
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+  background-color: rgb(var(--accent) / 0.2) !important;
+}
+
+.cm-editor .cm-gutters {
+  background-color: rgb(var(--surface-code)) !important;
+  border-right: 1px solid rgb(var(--surface-3)) !important;
+  color: rgb(var(--ink-4)) !important;
+  padding-right: 4px;
+}
+
+.cm-editor.cm-focused {
+  outline: none !important;
+}
+
+.cm-editor .cm-activeLine {
+  background-color: rgb(var(--ink-1) / 0.03) !important;
+}
+
+.cm-editor .cm-activeLineGutter {
+  background-color: transparent !important;
+  color: rgb(var(--ink-3)) !important;
+}
+
+.cm-tooltip-autocomplete {
+  background-color: rgb(var(--surface-1)) !important;
+  border: 1px solid rgb(var(--surface-3)) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+}
+
+.cm-tooltip-autocomplete ul li {
+  color: rgb(var(--ink-2)) !important;
+}
+
+.cm-tooltip-autocomplete ul li[aria-selected] {
+  background-color: rgb(var(--accent-muted)) !important;
+  color: rgb(var(--ink-1)) !important;
+}

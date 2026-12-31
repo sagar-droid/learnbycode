@@ -1,0 +1,16 @@
+{
+  "name": "learnbycode-sql",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive MySQL-first SQL learning platform with live execution tracing, EXPLAIN visualizer, and real-world debugging challenges",
+  "scripts": {
+    "install:all": "npm install --prefix server && npm install --prefix web",
+    "dev:server": "npm run dev --prefix server",
+    "dev:web": "npm run dev --prefix web",
+    "build:server": "npm run build --prefix server",
+    "build:web": "npm run build --prefix web",
+    "build": "npm run build:server && npm run build:web",
+    "seed": "npm run seed --prefix server",
+    "start": "npm run start --prefix server"
+  }
+}

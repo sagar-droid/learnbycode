@@ -1,0 +1,25 @@
+{
+  "name": "learnbycode-server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "build": "tsc && mkdir -p dist/tracks/mysql && cp src/tracks/mysql/schema.sql dist/tracks/mysql/schema.sql",
+    "start": "node dist/index.js",
+    "seed": "ts-node-dev --exit-child --transpile-only src/tracks/mysql/seed-cli.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mysql2": "^3.9.7",
+    "node-sql-parser": "^5.0.0"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/node": "^16.18.96",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.4.5"
+  }
+}
