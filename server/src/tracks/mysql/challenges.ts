@@ -26,6 +26,26 @@ export const mysqlChallenges: Challenge[] = [
         code: `SELECT *\nFROM table_name;`,
       },
     ],
+    context: {
+      background:
+        'Every SQL session begins by picking a table and asking to see what is inside it. Before you filter, sort, or calculate totals, `SELECT *` lets you inspect real column names, data formats, and sample rows in one quick command.',
+      syntaxBreakdown: [
+        { token: 'SELECT *', meaning: '`SELECT` asks MySQL to return data; `*` is shorthand for "every column in the table."' },
+        { token: 'FROM products', meaning: 'Tells MySQL which table to read rows from (`products` in our ShopPulse store).' },
+        { token: ';', meaning: 'Ends the SQL statement. Required whenever you run multiple statements together.' },
+      ],
+      whenToUse: [
+        'Use `SELECT *` when exploring an unfamiliar table or checking a small sample during debugging.',
+        'Avoid `SELECT *` in production app queries — fetching unused columns wastes network, memory, and disk I/O.',
+      ],
+      whyThisWay:
+        'SQL is **declarative**: you tell MySQL *what* data you want, not *how* to loop through disk pages. MySQL parses the query and asks InnoDB to read the table pages from the Buffer Pool (or disk) and stream rows back.',
+      compareNote: {
+        label: 'Mental model',
+        code: `-- Read the table like a spreadsheet:\nSELECT * FROM products;`,
+        text: 'Think of a table as a single spreadsheet tab: `FROM products` opens the tab, and `SELECT *` shows every column and every row on it.',
+      },
+    },
     solutionSql: `SELECT * FROM products;`,
     expectedQuery: `SELECT * FROM products;`,
     hints: [
@@ -61,6 +81,25 @@ export const mysqlChallenges: Challenge[] = [
         code: `SELECT column1, column2, …\nFROM table_name;`,
       },
     ],
+    context: {
+      background:
+        'Most tables store dozens of columns — internal timestamps, JSON blobs, or long descriptions — that your screen does not need. Listing explicit column names (called **projection**) returns a cleaner result and protects your app from accidentally pulling heavy extra data later.',
+      syntaxBreakdown: [
+        { token: 'name, price', meaning: 'Comma-separated list of the exact columns to return, in the exact left-to-right order you want.' },
+        { token: 'FROM products', meaning: 'Names the table supplying those columns.' },
+      ],
+      whenToUse: [
+        'Use explicit column lists in all production queries, API responses, and reports.',
+        'Keep `SELECT *` only for quick ad-hoc exploration in a sandbox or SQL console.',
+      ],
+      whyThisWay:
+        'InnoDB stores full rows inside its **clustered B+Tree** (sorted by primary key), so reading fewer columns does not always shrink disk reads by itself — unless a **covering secondary index** holds only those requested columns. Either way, MySQL transfers far fewer bytes over the wire to your app.',
+      compareNote: {
+        label: 'Common mistake',
+        code: `-- Wrong (missing comma aliases name as price!):\nSELECT name price FROM products;\n\n-- Right:\nSELECT name, price FROM products;`,
+        text: 'Forgetting the comma between two column names is valid SQL — MySQL treats the second word as an **alias** for the first column and silently drops the second column!',
+      },
+    },
     solutionSql: `SELECT name, price FROM products;`,
     expectedQuery: `SELECT name, price FROM products;`,
     hints: [
@@ -96,6 +135,26 @@ export const mysqlChallenges: Challenge[] = [
         code: `SELECT column1, column2\nFROM table_name\nWHERE column = 'value';`,
       },
     ],
+    context: {
+      background:
+        'Real tables hold millions of rows, yet a user screen usually needs only a slice — like shipped orders or one customer\'s profile. The `WHERE` clause acts like a bouncer, testing each row against a rule and keeping only rows where the rule is `TRUE`.',
+      syntaxBreakdown: [
+        { token: 'WHERE', meaning: 'Introduces the row-filtering condition evaluated before columns are returned.' },
+        { token: '=', meaning: 'Equality check (single `=`, not `==` like in JavaScript or Python).' },
+        { token: '\'shipped\'', meaning: 'A text (string) literal wrapped in single quotes so MySQL knows it is data, not a column name.' },
+      ],
+      whenToUse: [
+        'Use `WHERE` whenever you want to narrow down rows before sorting, grouping, or returning results.',
+        'Always quote string values with single quotes `\'...\'` — avoid unquoted words or double quotes (ANSI mode treats `"` as identifiers).',
+      ],
+      whyThisWay:
+        'In MySQL 8.4, the default collation is `utf8mb4_0900_ai_ci` (**a**ccent-**i**nsensitive, **c**ase-**i**nsensitive), so `status = \'shipped\'` also matches `\'SHIPPED\'`. If an index exists on `status`, the Optimizer can jump directly to matching entries instead of checking every row.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- MySQL (default collation):\nWHERE status = 'shipped'   -- matches 'SHIPPED' too\n\n-- PostgreSQL:\nWHERE status = 'shipped'   -- exact case only`,
+        text: 'Both databases use single quotes for text and a single `=` for equality, but PostgreSQL compares text **case-sensitively** by default while MySQL\'s default collation ignores case.',
+      },
+    },
     solutionSql: `SELECT order_code, status, total_amount
 FROM orders
 WHERE status = 'shipped';`,
@@ -135,6 +194,26 @@ WHERE status = 'shipped';`,
         code: `SELECT column1, column2\nFROM table_name\nWHERE price > 300;`,
       },
     ],
+    context: {
+      background:
+        'Filtering text checks exact matches, but business rules constantly ask range questions: "which items cost more than 300?" or "which orders are under budget?" SQL supports standard math comparison operators directly on numeric columns.',
+      syntaxBreakdown: [
+        { token: '>', meaning: 'Strictly greater than (`300.00` itself is **excluded**; use `>=` to include it).' },
+        { token: '300', meaning: 'A numeric literal — written bare with **no quotes** so MySQL compares numbers as numbers.' },
+        { token: '!= / <>', meaning: 'Both mean "not equal to." `<>` is the strict ANSI SQL standard; `!=` is widely supported too.' },
+      ],
+      whenToUse: [
+        'Use `>`, `>=`, `<`, and `<=` on `INT`, `DECIMAL`, or date/time columns for thresholds and ranges.',
+        'Match the literal type to the column type — never wrap numbers in quotes like `\'300\'` or omit quotes on text columns.',
+      ],
+      whyThisWay:
+        'Money columns like `price` use fixed-point `DECIMAL`, not binary floating-point `FLOAT`/`DOUBLE`. Comparing bare numbers lets MySQL perform exact base-10 comparisons with zero rounding surprises (unlike `0.1 + 0.2 != 0.3` in floats).',
+      compareNote: {
+        label: 'Boundary check',
+        code: `WHERE price > 300   -- excludes 300.00\nWHERE price >= 300  -- includes 300.00`,
+        text: 'Off-by-one bugs usually happen right at the boundary. Always ask: should an item priced at exactly `300.00` pass the filter or not?',
+      },
+    },
     solutionSql: `SELECT name, price
 FROM products
 WHERE price > 300;`,
@@ -174,6 +253,26 @@ WHERE price > 300;`,
         code: `SELECT column1, column2\nFROM table_name\nWHERE condition1 AND condition2;`,
       },
     ],
+    context: {
+      background:
+        'A single condition rarely answers a real question. Dashboards and search bars usually filter on several rules at once — such as orders that are both **paid** and **above a minimum total**. `AND` narrows your results by requiring every rule to pass together.',
+      syntaxBreakdown: [
+        { token: 'AND', meaning: 'Logical conjunction: a row survives only when the left rule **and** the right rule are both `TRUE`.' },
+        { token: '>=', meaning: 'Greater than or equal to — includes orders whose `total_amount` is exactly `500.00`.' },
+        { token: 'status = \'paid\'', meaning: 'First condition, checking a text column with single quotes.' },
+      ],
+      whenToUse: [
+        'Use `AND` when every filter must hold at the same time (each `AND` typically shrinks the result set).',
+        'Use `OR` when any one condition is enough — and always wrap `OR` branches in parentheses `(...)` when mixing with `AND`.',
+      ],
+      whyThisWay:
+        'MySQL\'s Optimizer inspects all `AND` conditions together and picks the **most selective** rule (or a composite index covering both columns) to skip as many rows as possible early in execution.',
+      compareNote: {
+        label: 'Mental model',
+        code: `TRUE  AND TRUE    -> TRUE    (kept)\nTRUE  AND FALSE   -> FALSE   (dropped)\nTRUE  AND UNKNOWN -> UNKNOWN (dropped)`,
+        text: '`AND` acts like a series of locked doors: a row must unlock every single door to appear in your output. If any check is `FALSE` or `UNKNOWN`, the row is filtered out.',
+      },
+    },
     solutionSql: `SELECT order_code, status, total_amount
 FROM orders
 WHERE status = 'paid' AND total_amount >= 500;`,
@@ -212,6 +311,26 @@ WHERE status = 'paid' AND total_amount >= 500;`,
         code: `SELECT column1, column2\nFROM table_name\nORDER BY column DESC\nLIMIT num_rows;`,
       },
     ],
+    context: {
+      background:
+        'SQL tables have **no guaranteed row order** — MySQL can return rows in whichever order is cheapest to read. Whenever a user expects "top 3," "newest first," or "page 1," you must explicitly sort with `ORDER BY` and slice the output with `LIMIT`.',
+      syntaxBreakdown: [
+        { token: 'ORDER BY price', meaning: 'Sorts the result rows based on the `price` column.' },
+        { token: 'DESC', meaning: 'Descending order (highest to lowest). Omit it or write `ASC` for lowest to highest.' },
+        { token: 'LIMIT 3', meaning: 'Stops and returns only the first 3 rows after sorting.' },
+      ],
+      whenToUse: [
+        'Use `ORDER BY ... DESC LIMIT N` for leaderboards, recent feeds, and "most expensive" queries.',
+        'Always add a unique tie-breaker (like `, id ASC`) in production pagination so tied rows never jump between pages.',
+      ],
+      whyThisWay:
+        'MySQL logically sorts *before* limiting. When a matching index exists on the `ORDER BY` column, InnoDB can read just the first 3 entries directly; without one, MySQL runs an in-memory priority-queue **filesort** that tracks only the top 3 rows instead of sorting everything.',
+      compareNote: {
+        label: 'Common mistake',
+        code: `-- Unpredictable! Which 3 rows do you get?\nSELECT name, price FROM products LIMIT 3;`,
+        text: '`LIMIT` without `ORDER BY` returns whichever 3 rows MySQL happens to read first — not the cheapest or newest. Always pair `LIMIT` with `ORDER BY`.',
+      },
+    },
     solutionSql: `SELECT name, price
 FROM products
 ORDER BY price DESC
@@ -253,6 +372,26 @@ LIMIT 3;`,
         code: `SELECT DISTINCT column\nFROM table_name\nORDER BY column;`,
       },
     ],
+    context: {
+      background:
+        'In a `customers` table, several people can live in the same country, so `SELECT country` repeats `USA` multiple times. Adding `DISTINCT` deduplicates the result rows so you get a clean list of unique values — ideal for filter dropdowns or quick data audits.',
+      syntaxBreakdown: [
+        { token: 'DISTINCT', meaning: 'Placed right after `SELECT`; removes duplicate rows across **all** selected columns combined.' },
+        { token: 'country', meaning: 'The column whose unique values you want to list.' },
+        { token: 'ORDER BY country', meaning: 'Sorts the unique countries alphabetically (default is `ASC`).' },
+      ],
+      whenToUse: [
+        'Use `DISTINCT` to list unique values in a column or unique combinations like `SELECT DISTINCT country, city`.',
+        'Do **not** slap `DISTINCT` onto a broken `JOIN` just to hide duplicate rows — fix the join condition or aggregate properly instead.',
+      ],
+      whyThisWay:
+        'Because `DISTINCT` applies to the entire projected row (not a single column), MySQL evaluates `SELECT` expressions first, then deduplicates using an index scan, a sort, or an internal temporary table.',
+      compareNote: {
+        label: 'Common mistake',
+        code: `-- DISTINCT applies to (country, full_name) together,\n-- NOT just country!\nSELECT DISTINCT country, full_name FROM customers;`,
+        text: 'Putting `DISTINCT` before two columns deduplicates **pairs**, so `USA` still repeats for every customer with a different name. To summarize per country, use `GROUP BY country`.',
+      },
+    },
     solutionSql: `SELECT DISTINCT country
 FROM customers
 ORDER BY country;`,
@@ -292,6 +431,26 @@ ORDER BY country;`,
         code: `SELECT\n  COUNT(*) AS total_rows,\n  SUM(amount) AS total_amount\nFROM table_name\nWHERE condition;`,
       },
     ],
+    context: {
+      background:
+        'Often you do not want to read every individual order — you want a single KPI number like "how many paid orders?" or "how much revenue?" **Aggregate functions** collapse many matching rows down into one summary value.',
+      syntaxBreakdown: [
+        { token: 'COUNT(*)', meaning: 'Counts every row that passes `WHERE`, regardless of whether any column contains `NULL`.' },
+        { token: 'SUM(total_amount)', meaning: 'Adds up all non-`NULL` values in `total_amount` across the matching rows.' },
+        { token: 'AS order_count', meaning: 'Gives the calculated column a readable header name (an **alias**).' },
+      ],
+      whenToUse: [
+        'Use `COUNT(*)`, `SUM()`, `AVG()`, `MIN()`, and `MAX()` for KPI cards, totals, and reports.',
+        'If 0 rows match `WHERE`, `COUNT(*)` returns `0`, whereas `SUM()` returns `NULL` — wrap `SUM()` in `COALESCE(SUM(...), 0)` when your app expects zero.',
+      ],
+      whyThisWay:
+        'MySQL filters rows with `WHERE` first, then streams only the surviving rows through running accumulator counters in memory. Without a `GROUP BY` clause, all matching rows belong to one single implicit group.',
+      compareNote: {
+        label: 'Mental model',
+        code: `-- Many paid orders flow in  --->  1 summary row comes out\n-- order_count | total_revenue`,
+        text: 'Aggregates work like a funnel: many detailed rows enter from `FROM` / `WHERE`, and one summary row comes out of `SELECT`.',
+      },
+    },
     solutionSql: `SELECT
   COUNT(*) AS order_count,
   SUM(total_amount) AS total_revenue
@@ -335,6 +494,26 @@ WHERE status = 'paid';`,
 FROM orders
 WHERE status = 'paid' AND net_total > 500
 ORDER BY net_total DESC;`,
+    context: {
+      background:
+        'Even though you **write** `SELECT` at the top of a query, SQL does **not** run top-to-bottom. MySQL resolves `FROM` and `WHERE` before it ever computes column aliases in `SELECT`, which is why referencing `net_total` inside `WHERE` triggers **Error 1054 (Unknown column)**.',
+      syntaxBreakdown: [
+        { token: 'AS net_total', meaning: 'Creates a column alias **during the `SELECT` phase** — too late for `WHERE` to see it.' },
+        { token: '(total_amount - discount_amount)', meaning: 'Repeating the raw expression inside `WHERE` works because both real table columns already exist during `FROM`.' },
+        { token: 'ORDER BY net_total DESC', meaning: 'Valid! `ORDER BY` executes **after** `SELECT`, so the alias exists by then.' },
+      ],
+      whenToUse: [
+        'Repeat the expression in `WHERE`, or wrap the calculation in a CTE (`WITH calc AS (...)`) when the formula is long and you want to reference it by name cleanly.',
+        'Keep the logical order in mind: `FROM` → `JOIN` → `WHERE` → `GROUP BY` → `HAVING` → `WINDOW` → `SELECT` → `DISTINCT` → `ORDER BY` → `LIMIT`.',
+      ],
+      whyThisWay:
+        'SQL engines filter rows *before* projecting expressions so they do not waste CPU calculating derived columns for rows that will be thrown away. That also keeps scoping rules predictable across every clause.',
+      compareNote: {
+        label: 'MySQL vs PostgreSQL',
+        code: `-- Neither allows SELECT aliases in WHERE!\n-- MySQL extension: allows aliases in GROUP BY, HAVING, ORDER BY\n-- PostgreSQL / ANSI SQL: allows aliases only in ORDER BY`,
+        text: 'MySQL lets you reuse a `SELECT` alias in `GROUP BY` and `HAVING` as a convenience extension, but **never** in `WHERE`. For portable SQL that works everywhere, only rely on aliases in `ORDER BY`.',
+      },
+    },
     solutionSql: `SELECT order_code, total_amount - discount_amount AS net_total
 FROM orders
 WHERE status = 'paid' AND (total_amount - discount_amount) > 500
@@ -373,6 +552,26 @@ ORDER BY net_total DESC;`,
 FROM customers
 WHERE phone = NULL
 ORDER BY id;`,
+    context: {
+      background:
+        'In SQL, `NULL` is **not** a value like `0` or `""` — it means "missing or unknown." Because an unknown value cannot be proven equal to another unknown value, `phone = NULL` never evaluates to `TRUE`, so MySQL quietly drops every single row with zero error.',
+      syntaxBreakdown: [
+        { token: 'IS NULL', meaning: 'The dedicated check for missing values; returns `TRUE` when the column has no value, `FALSE` otherwise.' },
+        { token: 'IS NOT NULL', meaning: 'Opposite check; returns `TRUE` only when a value is actually present.' },
+        { token: '= NULL', meaning: 'Always evaluates to `UNKNOWN` (not `TRUE` or `FALSE`), which `WHERE` discards.' },
+      ],
+      whenToUse: [
+        'Always use `IS NULL` or `IS NOT NULL` to test for missing values in `WHERE`, `ON`, or `CASE` expressions.',
+        'When comparing two nullable columns where `NULL` should equal `NULL`, use MySQL\'s null-safe operator `a <=> b`.',
+      ],
+      whyThisWay:
+        'SQL uses **three-valued logic**: every condition resolves to `TRUE`, `FALSE`, or `UNKNOWN`. `WHERE` keeps only `TRUE` rows. Treating `NULL = NULL` as `UNKNOWN` stops two unrelated missing fields (say, two unrecorded phone numbers) from falsely "matching" each other.',
+      compareNote: {
+        label: 'MySQL vs PostgreSQL',
+        code: `-- MySQL null-safe equals:\nWHERE phone <=> other_phone\n\n-- PostgreSQL / ANSI SQL:\nWHERE phone IS NOT DISTINCT FROM other_phone`,
+        text: '`IS NULL` and `IS NOT NULL` work identically everywhere. For null-safe column-to-column equality, MySQL provides the compact `<=>` operator ("spaceship" operator).',
+      },
+    },
     solutionSql: `SELECT id, full_name, email
 FROM customers
 WHERE phone IS NULL
@@ -407,6 +606,27 @@ ORDER BY id;`,
     realWorldImpact:
       'CSV imports and frontend forms frequently insert `\'\'` or `"NULL"` instead of SQL `NULL`. Relying on `IS NULL` alone silently misses them.',
     starterSql: `SELECT * FROM customers;`,
+    context: {
+      background:
+        'Real-world tables rarely have clean missing data. Frontend forms often submit an empty string `""` (or whitespace `"  "`), and hasty CSV imports often write the literal 4-letter text `\'NULL\'` instead of a true SQL `NULL`. Checking only `IS NULL` misses those disguised blanks.',
+      syntaxBreakdown: [
+        { token: 'IS NULL', meaning: 'Catches true SQL `NULL` (absent value).' },
+        { token: 'TRIM(referral_code) = \'\'', meaning: 'Removes leading/trailing spaces and catches empty or space-only strings.' },
+        { token: 'UPPER(TRIM(...)) = \'NULL\'', meaning: 'Normalizes whitespace and case to catch fake literal text like `\'NULL\'` or `\' null \'`.' },
+        { token: 'OR', meaning: 'Keeps a row if **any** of the three missing-data checks matches.' },
+      ],
+      whenToUse: [
+        'Use defensive checks like this when auditing dirty imports, legacy columns, or user-submitted text fields.',
+        'Better long-term fix: normalize empty strings to real `NULL` on write (and add validation or `CHECK` constraints) so queries stay simple and indexable.',
+      ],
+      whyThisWay:
+        'To MySQL, `NULL`, `""`, and `\'NULL\'` are completely different: `NULL` is an absence flag stored in the InnoDB row null bitmap, `""` is a 0-byte `VARCHAR`, and `\'NULL\'` is 4 ASCII characters (`N-U-L-L`).',
+      compareNote: {
+        label: 'Handy shortcut',
+        code: `-- NULLIF turns '' into NULL cleanly:\nNULLIF(TRIM(referral_code), '') IS NULL`,
+        text: '`NULLIF(a, b)` returns `NULL` when `a = b`, letting you collapse `NULL` and blank strings into one check. You still need a separate check for literal `\'NULL\'`.',
+      },
+    },
     solutionSql: `SELECT id, full_name, referral_code
 FROM customers
 WHERE referral_code IS NULL
@@ -448,6 +668,26 @@ ORDER BY id;`,
 FROM orders
 WHERE tenant_id = 1 AND status = 'paid' OR status = 'pending'
 ORDER BY order_code;`,
+    context: {
+      background:
+        'In SQL (just like `×` binds tighter than `+` in arithmetic), **`AND` has higher precedence than `OR`**. Without parentheses, `A AND B OR C` is secretly read as `(A AND B) OR C` — letting the `OR` branch completely bypass your `tenant_id = 1` guard!',
+      syntaxBreakdown: [
+        { token: '(status = \'paid\' OR status = \'pending\')', meaning: 'Parentheses force MySQL to evaluate the `OR` group **first**, keeping `tenant_id = 1` mandatory for both statuses.' },
+        { token: 'IN (\'paid\', \'pending\')', meaning: 'Cleaner shorthand for matching one column against multiple values — no precedence trap possible.' },
+        { token: 'AND', meaning: 'Evaluated **before** `OR` unless parentheses override it.' },
+      ],
+      whenToUse: [
+        'Use `IN (...)` whenever checking the same column against a list of allowed values.',
+        'Whenever you mix `AND` and `OR` in the same `WHERE` clause, **always** add explicit parentheses — even if you think precedence already matches.',
+      ],
+      whyThisWay:
+        'MySQL\'s parser follows the ANSI SQL precedence table (`NOT` > `AND` > `OR`). It builds the expression tree `(tenant_id = 1 AND status = \'paid\') OR (status = \'pending\')`, which matches every pending order from *every* tenant.',
+      compareNote: {
+        label: 'Security check',
+        code: `-- LEAKS Tenant 2 pending orders!\nWHERE tenant_id = 1 AND status = 'paid' OR status = 'pending'\n\n-- Safe:\nWHERE tenant_id = 1 AND status IN ('paid', 'pending')`,
+        text: 'Never rely on mental precedence for authorization filters like `tenant_id` or `user_id`. Using `IN (...)` or explicit parentheses eliminates an entire class of data-leak bugs.',
+      },
+    },
     solutionSql: `SELECT order_code, tenant_id, status
 FROM orders
 WHERE tenant_id = 1 AND status IN ('paid', 'pending')
@@ -489,6 +729,26 @@ ORDER BY order_code;`,
 FROM orders
 WHERE created_at BETWEEN '2026-01-01' AND '2026-01-31'
 ORDER BY created_at;`,
+    context: {
+      background:
+        '`BETWEEN` is **inclusive on both ends** (`>= low AND <= high`). That feels natural for whole dates — until your column is a `DATETIME` with hours, minutes, and seconds. MySQL expands `\'2026-01-31\'` to midnight (`\'2026-01-31 00:00:00\'`), silently chopping off the final 23 hours and 59 minutes of the month!',
+      syntaxBreakdown: [
+        { token: '>= \'2026-01-01\'', meaning: 'Includes everything from the very start of January 1 (`00:00:00`).' },
+        { token: '< \'2026-02-01\'', meaning: 'Stops right before midnight of February 1 — capturing `23:59:59` and even `23:59:59.999999`.' },
+        { token: 'BETWEEN a AND b', meaning: 'Shorthand for `col >= a AND col <= b` — dangerous on `DATETIME`/`TIMESTAMP` endpoints.' },
+      ],
+      whenToUse: [
+        'Always use **half-open intervals** (`>= start AND < next_start`) for `DATETIME` and `TIMESTAMP` columns.',
+        'Save `BETWEEN` for pure `DATE` columns (no time part) or discrete integers where both endpoints are exact.',
+      ],
+      whyThisWay:
+        'Using `\'2026-01-31 23:59:59\'` still breaks if a column is `DATETIME(6)` (microsecond precision). A half-open range `< \'2026-02-01\'` works at **every** precision and keeps the raw `created_at` column bare so InnoDB can execute a fast B+Tree range scan.',
+      compareNote: {
+        label: 'Common mistake',
+        code: `-- Drops Jan 31 after 00:00:00:\nWHERE created_at BETWEEN '2026-01-01' AND '2026-01-31'\n\n-- Safe at every precision & index-friendly:\nWHERE created_at >= '2026-01-01' AND created_at < '2026-02-01'`,
+        text: 'Avoid fixing this with `WHERE DATE(created_at) BETWEEN ...` — wrapping `created_at` in `DATE()` prevents MySQL from using an index on `created_at`!',
+      },
+    },
     solutionSql: `SELECT order_code, total_amount, created_at
 FROM orders
 WHERE created_at >= '2026-01-01' AND created_at < '2026-02-01'
@@ -526,6 +786,25 @@ ORDER BY created_at;`,
     buggySql: `SELECT id, order_code, total_amount
 FROM orders
 WHERE order_code = 0;`,
+    context: {
+      background:
+        'Unlike stricter databases, MySQL tries to be "helpful" when you compare a text column (`VARCHAR`) to a number. It silently converts **both sides to floating-point numbers** — so `\'ORD-1001\'` has no leading digits and converts to `0`, suddenly matching `WHERE order_code = 0`!',
+      syntaxBreakdown: [
+        { token: 'order_code = 0', meaning: 'String vs number triggers implicit conversion: `\'ORD-1001\'` → `0`, `\'0042\'` → `42`, `\'12abc\'` → `12`.' },
+        { token: 'order_code = \'0042\'', meaning: 'String vs string: compares exact characters with no numeric casting and preserves leading zeros.' },
+      ],
+      whenToUse: [
+        'Always match literal types to the column definition: quote strings (`\'0042\'`), leave integers/decimals unquoted (`42`).',
+        'Check `SHOW WARNINGS` (or the Warnings badge) whenever a query returns surprisingly many rows — MySQL often emits warning 1292 (`Truncated incorrect DOUBLE value`).',
+      ],
+      whyThisWay:
+        'Because MySQL converts **every row\'s** `order_code` to a `DOUBLE` at runtime instead of converting `0` to `\'0\'` (since `\'0\'`, `\'00\'`, and `\'000\'` all mean zero numerically), the Optimizer **cannot** look up the string in a B+Tree index and falls back to scanning the whole table.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- MySQL: silently matches 'ORD-1001', 'VIP-0', etc.!\nWHERE order_code = 0\n\n-- PostgreSQL: immediately throws an error:\n-- ERROR: operator does not exist: character varying = integer`,
+        text: 'PostgreSQL refuses to guess between text and numbers and fails loudly. In MySQL, silent coercion can both return wrong rows **and** kill index performance.',
+      },
+    },
     solutionSql: `SELECT id, order_code, total_amount
 FROM orders
 WHERE order_code = '0042';`,
@@ -558,6 +837,26 @@ WHERE order_code = '0042';`,
     realWorldImpact:
       'Case-insensitive collations can break invite tokens, API keys, and case-sensitive slugs — unless you know when to use `BINARY` or `_bin` collation.',
     starterSql: `SELECT * FROM customers;`,
+    context: {
+      background:
+        'In MySQL, **collation** defines the rules for comparing and sorting text — including whether `A` equals `a` and whether `é` equals `e`. Because MySQL 8.4 defaults to `utf8mb4_0900_ai_ci` (case-insensitive), a plain `=` check treats `alice@shoppulse.io` and `ALICE@SHOPPULSE.IO` as identical.',
+      syntaxBreakdown: [
+        { token: 'COLLATE utf8mb4_bin', meaning: 'Overrides the comparison rule for this expression to compare exact character bytes (case- and accent-sensitive).' },
+        { token: 'utf8mb4_0900_ai_ci', meaning: 'MySQL 8.4\'s default collation: **utf8mb4** (full Unicode incl. emoji), **0900** (Unicode 9.0), **ai** (accent-insensitive), **ci** (case-insensitive).' },
+        { token: 'utf8mb4_0900_bin', meaning: 'Modern binary collation in MySQL 8.0+ / 8.4 — fast and consistent without legacy trailing-space padding quirks.' },
+      ],
+      whenToUse: [
+        'Use a binary collation (`COLLATE utf8mb4_0900_bin` or `utf8mb4_bin`) for case-sensitive tokens, invite codes, URL slugs, or audit lookups.',
+        'If a column should **always** be case-sensitive (like API keys or short URLs), set the collation on the column definition so indexes stay directly usable.',
+      ],
+      whyThisWay:
+        'A B+Tree index is physically sorted using the **column\'s** collation. Applying `COLLATE utf8mb4_bin` in `WHERE` forces MySQL to re-evaluate comparisons under different ordering rules, which can prevent a normal index lookup unless the column or index uses that same collation.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- MySQL default: case-INSENSITIVE (= matches 'alice' & 'ALICE')\n-- To force case-sensitive in MySQL:\nWHERE email COLLATE utf8mb4_bin = 'ALICE@SHOPPULSE.IO'`,
+        text: 'This is the exact mirror image of PostgreSQL! Postgres defaults to **case-sensitive** comparisons (so you opt *into* ignoring case with `ILIKE`), while MySQL defaults to **case-insensitive** (so you opt *into* exact case with `_bin` collation).',
+      },
+    },
     solutionSql: `SELECT id, full_name, email
 FROM customers
 WHERE email COLLATE utf8mb4_bin = 'ALICE@SHOPPULSE.IO';`,
@@ -592,6 +891,26 @@ WHERE email COLLATE utf8mb4_bin = 'ALICE@SHOPPULSE.IO';`,
     buggySql: `SELECT code, description
 FROM promo_codes
 WHERE code LIKE '%100%_off%';`,
+    context: {
+      background:
+        'Inside a `LIKE` pattern, `%` and `_` are **wildcards** — not ordinary punctuation. That works great when you want flexible matching, but breaks whenever you search for real text that literally contains a percent sign (`100%`) or an underscore (`_off`).',
+      syntaxBreakdown: [
+        { token: '%', meaning: 'Wildcard matching **zero or more** of any character.' },
+        { token: '_', meaning: 'Wildcard matching **any single** character (so `_off` matches `Aoff`, `Xoff`, or `_off`).' },
+        { token: 'ESCAPE \'!\'', meaning: 'Declares a custom escape character so `!%` and `!_` mean literal `%` and `_` (far cleaner than double-escaping backslashes!).' },
+      ],
+      whenToUse: [
+        'Always escape user-provided `%`, `_`, and the escape character itself before passing text into a `LIKE` query.',
+        'Prefer a custom escape character like `ESCAPE \'!\'` in hand-written SQL so you do not fight MySQL\'s string-literal backslash parsing.',
+      ],
+      whyThisWay:
+        'In MySQL, `\\` is **both** the string-literal escape character (interpreted while parsing quotes) **and** the default `LIKE` escape character. That is why escaping a literal `%` with backslash needs doubled backslashes inside raw SQL strings — unless you pick `ESCAPE \'!\'`.',
+      compareNote: {
+        label: 'Cleaner alternative',
+        code: `-- Harder to read (double-escaped backslash):\nWHERE code LIKE '%100\\\\%\\\\_off%' ESCAPE '\\\\\\\\'\n\n-- Easier to read (custom escape char):\nWHERE code LIKE '%100!%!_off%' ESCAPE '!'`,
+        text: 'Both forms mean the exact same thing to the `LIKE` engine, and `ESCAPE \'!\'` works identically in MySQL and PostgreSQL without backslash headaches.',
+      },
+    },
     solutionSql: `SELECT code, description
 FROM promo_codes
 WHERE code LIKE '%100\\%\\_off%' ESCAPE '\\\\';`,
@@ -632,6 +951,26 @@ FROM orders
 WHERE status = 'paid' AND SUM(total_amount) > 1000
 GROUP BY customer_id
 ORDER BY total_spent DESC;`,
+    context: {
+      background:
+        'When you group rows with `GROUP BY`, filtering can happen at **two different moments**: before grouping (individual rows) or after grouping (summarized buckets). Putting an aggregate like `SUM(total_amount)` inside `WHERE` triggers **Error 1111 (Invalid use of group function)** because groups do not exist yet!',
+      syntaxBreakdown: [
+        { token: 'WHERE status = \'paid\'', meaning: 'Filters individual order rows **before** grouping — dropping unpaid rows early saves CPU and memory.' },
+        { token: 'GROUP BY customer_id', meaning: 'Collapses all surviving orders for the same customer into one bucket.' },
+        { token: 'HAVING SUM(total_amount) > 1000', meaning: 'Filters **whole customer buckets** after `SUM()` has been computed for each group.' },
+      ],
+      whenToUse: [
+        'Put **row-level** filters (like `status = \'paid\'` or date ranges) in `WHERE` so MySQL can use indexes and group fewer rows.',
+        'Put **aggregate** filters (like `SUM(...) > 1000` or `COUNT(*) >= 3`) in `HAVING`.',
+      ],
+      whyThisWay:
+        'Because MySQL executes `WHERE` → `GROUP BY` → `HAVING`, a bucket\'s total literally does not exist during `WHERE`. Conversely, pushing non-aggregate filters into `HAVING` forces MySQL to group useless rows first and discard them afterward — wasting memory and bypassing indexes.',
+      compareNote: {
+        label: 'Mental model',
+        code: `WHERE  -> throws out bad ingredients before cooking\nHAVING -> throws out finished plates after cooking`,
+        text: 'If a condition does not mention an aggregate function (`SUM`, `COUNT`, `AVG`, `MIN`, `MAX`), it almost always belongs in `WHERE`.',
+      },
+    },
     solutionSql: `SELECT customer_id, COUNT(*) AS order_count, SUM(total_amount) AS total_spent
 FROM orders
 WHERE status = 'paid'
@@ -673,6 +1012,27 @@ ORDER BY total_spent DESC;`,
 FROM orders
 GROUP BY customer_id
 ORDER BY customer_id;`,
+    context: {
+      background:
+        'When you `GROUP BY customer_id`, MySQL merges multiple orders into a single row — so what should `order_code` or `total_amount` be if that customer has 4 different orders? With `sql_mode=ONLY_FULL_GROUP_BY` (enabled by default in MySQL 8.4), MySQL throws **Error 1055** to stop you from accidentally getting mismatched values from different rows.',
+      syntaxBreakdown: [
+        { token: 'WITH ranked_orders AS (...)', meaning: 'A Common Table Expression (CTE) — a named temporary result that keeps the outer query clean and readable.' },
+        { token: 'ROW_NUMBER() OVER (...)', meaning: 'Numbers each row `1, 2, 3...` without collapsing rows like `GROUP BY` does.' },
+        { token: 'PARTITION BY customer_id', meaning: 'Restarts the numbering back at `1` for each separate customer.' },
+        { token: 'ORDER BY created_at DESC, id DESC', meaning: 'Puts the newest order at `rn = 1`, using `id DESC` to break exact timestamp ties deterministically.' },
+      ],
+      whenToUse: [
+        'Use `ROW_NUMBER()` in a CTE whenever you need the **entire winning row** per group ("latest order," "highest-paid employee," "most recent login").',
+        'Use `GROUP BY` only when you genuinely want summary math (`SUM`, `COUNT`, `MAX`) — and **never** disable `ONLY_FULL_GROUP_BY` globally to silence Error 1055.',
+      ],
+      whyThisWay:
+        'Without `ONLY_FULL_GROUP_BY`, MySQL is allowed to pick *any* arbitrary value for ungrouped columns — often pulling `created_at` from one order and `order_code` from another. MySQL 8.4 enforces SQL-standard functional dependency rules so every returned column genuinely matches the group.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- Works in PostgreSQL only (not MySQL!):\nSELECT DISTINCT ON (customer_id) customer_id, order_code, total_amount\nFROM orders\nORDER BY customer_id, created_at DESC, id DESC;`,
+        text: 'The CTE + `ROW_NUMBER()` pattern works identically in MySQL 8.4 **and** PostgreSQL 17. PostgreSQL also offers `DISTINCT ON` as a shorter syntax for the exact same task.',
+      },
+    },
     solutionSql: `WITH ranked_orders AS (
   SELECT
     customer_id, order_code, total_amount, created_at,
@@ -719,6 +1079,27 @@ ORDER BY customer_id;`,
     realWorldImpact:
       'Analytics dashboards routinely over-report averages (ratings, response times, spend) because `AVG(col)` skips `NULL` rows silently.',
     starterSql: `SELECT * FROM products;`,
+    context: {
+      background:
+        'Missing values (`NULL`) behave very differently inside aggregate functions than `0` does. `AVG(rating)` silently skips unrated products when calculating the denominator — making your average look higher than it would if unrated items counted as zero.',
+      syntaxBreakdown: [
+        { token: 'COUNT(*)', meaning: 'Counts **every row** in the group, even if every column on that row is `NULL`.' },
+        { token: 'COUNT(rating)', meaning: 'Counts only rows where `rating` is **not `NULL`**.' },
+        { token: 'COALESCE(rating, 0)', meaning: 'Returns the first non-`NULL` argument — turning missing ratings into `0` before `AVG()` runs.' },
+        { token: 'ROUND(..., 2)', meaning: 'Rounds the resulting average to 2 decimal places for clean display.' },
+      ],
+      whenToUse: [
+        'Leave `NULL` as `NULL` when "missing" truly means "not applicable / not yet rated" (you usually do **not** want unrated products dragging down a star rating!).',
+        'Use `COALESCE(col, 0)` when "missing" means "zero activity" (like zero dollars spent or zero tickets opened).',
+      ],
+      whyThisWay:
+        'By ANSI SQL rule, every standard aggregate function except `COUNT(*)` — including `SUM()`, `AVG()`, `MIN()`, `MAX()`, `COUNT(col)`, and MySQL\'s `GROUP_CONCAT()` — ignores `NULL` inputs entirely so missing measurements do not corrupt statistics.',
+      compareNote: {
+        label: 'MySQL vs PostgreSQL',
+        code: `-- MySQL shorthand for 2 args (standard COALESCE works in both!):\nIFNULL(rating, 0)\n\n-- String aggregation across groups:\n-- MySQL:      GROUP_CONCAT(name SEPARATOR ', ')\n-- PostgreSQL: STRING_AGG(name, ', ')`,
+        text: '`IFNULL(a, b)` is a MySQL-only shortcut for two-argument `COALESCE(a, b)`. Similarly, when combining strings per group, MySQL uses `GROUP_CONCAT()` where Postgres uses `STRING_AGG()` — both ignore `NULL`s.',
+      },
+    },
     solutionSql: `SELECT
   COUNT(*) AS total_products,
   COUNT(rating) AS rated_products,
@@ -760,6 +1141,26 @@ FROM products;`,
     realWorldImpact:
       'Junior devs often run 4 separate round-trip queries for dashboard KPIs when one single table scan with `SUM(CASE WHEN ...)` is 4x faster and consistent.',
     starterSql: `SELECT * FROM orders;`,
+    context: {
+      background:
+        'Dashboard cards often need several counts and sums from the same table side by side (paid vs pending vs refunded). Running 4 separate queries wastes round trips and can show inconsistent numbers if new orders arrive between queries. **Conditional aggregation** computes all of them in a single pass.',
+      syntaxBreakdown: [
+        { token: 'CASE WHEN status = \'paid\' THEN 1 ELSE 0 END', meaning: 'An inline `if/else` per row: emits `1` for paid orders and `0` for every other status.' },
+        { token: 'SUM(...)', meaning: 'Adds up those `1`s and `0`s per tenant — effectively counting only rows matching the condition.' },
+        { token: 'THEN total_amount ELSE 0', meaning: 'Sums revenue only for paid orders while contributing `0` for unpaid rows.' },
+      ],
+      whenToUse: [
+        'Use `SUM(CASE WHEN ... THEN ... ELSE 0 END)` to pivot multiple status counts or segmented totals into columns in one scan.',
+        'For dynamic, unknown numbers of columns (like one column per arbitrary date), pivot in your application code rather than hardcoding endless `CASE` branches.',
+      ],
+      whyThisWay:
+        'As InnoDB scans `orders` **once**, MySQL updates all 4 group accumulators in memory for each row simultaneously. That avoids 3 extra scans, 3 network round trips, and snapshot drift between separate queries.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- PostgreSQL shorthand (not supported in MySQL 8.4):\nCOUNT(*) FILTER (WHERE status = 'paid') AS paid_count\n\n-- Works everywhere (MySQL + PostgreSQL):\nSUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count`,
+        text: 'MySQL 8.4 does not support Postgres\'s `FILTER (WHERE ...)` aggregate clause. `SUM(CASE WHEN ...)` is the portable standard — note `ELSE 0` returns `0` (not `NULL`) when a tenant has zero matching orders.',
+      },
+    },
     solutionSql: `SELECT
   tenant_id,
   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
@@ -817,6 +1218,26 @@ LEFT JOIN orders o ON o.customer_id = c.id
 WHERE o.status = 'paid'
 GROUP BY c.id, c.full_name
 ORDER BY c.id;`,
+    context: {
+      background:
+        'A `LEFT JOIN` promises to keep **every** row from the left table (`customers`), filling in `NULL` when there is no matching row on the right (`orders`). Filtering a right-table column in `WHERE` accidentally breaks that promise — because `NULL = \'paid\'` is `UNKNOWN`, so `WHERE` deletes all those unmatched customers!',
+      syntaxBreakdown: [
+        { token: 'LEFT JOIN orders o', meaning: 'Keeps every customer even when they have zero matching rows in `orders`.' },
+        { token: 'ON o.customer_id = c.id AND o.status = \'paid\'', meaning: 'Decides which orders match **before** `NULL`-padding, so customers with zero paid orders still survive with `o.*` set to `NULL`.' },
+        { token: 'COUNT(o.id)', meaning: 'Counts only non-`NULL` order IDs, producing `0` for customers with no paid orders (whereas `COUNT(*)` would wrongly return `1`!).' },
+      ],
+      whenToUse: [
+        'Put conditions on the **right** (optional) table inside `ON` whenever you want to keep unmatched left rows.',
+        'Put conditions on the **left** table (or intentional `WHERE o.id IS NULL` anti-join checks) inside `WHERE`.',
+      ],
+      whyThisWay:
+        'SQL executes `FROM` / `LEFT JOIN ... ON` first, producing the `NULL`-padded rows for unmatched customers. Only **afterward** does `WHERE` run — and testing `o.status = \'paid\'` against a `NULL`-padded row rejects it, silently turning your `LEFT JOIN` into an `INNER JOIN`.',
+      compareNote: {
+        label: 'Double trap to watch',
+        code: `-- Wrong: counts the NULL-padded customer row as 1!\nCOUNT(*) AS paid_orders\n\n-- Right: ignores NULL, returns 0 for unmatched customers!\nCOUNT(o.id) AS paid_orders`,
+        text: 'Even after moving `o.status = \'paid\'` into `ON`, make sure you use `COUNT(o.id)` (not `COUNT(*)`) so customers with zero paid orders show `0`, not `1`.',
+      },
+    },
     solutionSql: `SELECT c.id, c.full_name, COUNT(o.id) AS paid_orders
 FROM customers c
 LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'
@@ -862,6 +1283,26 @@ LEFT JOIN orders o ON o.customer_id = c.id
 LEFT JOIN support_tickets t ON t.customer_id = c.id
 GROUP BY c.id, c.full_name
 ORDER BY c.id;`,
+    context: {
+      background:
+        'Joining one table (`customers`) to **two** separate one-to-many child tables (`orders` and `support_tickets`) multiplies rows together. If Alice has 3 orders and 3 tickets, MySQL creates `3 × 3 = 9` combined rows for Alice — silently tripling `SUM(o.total_amount)` with zero error message!',
+      syntaxBreakdown: [
+        { token: 'WITH order_totals AS (...)', meaning: 'Pre-aggregates `orders` down to **exactly 1 row per customer** before joining.' },
+        { token: 'ticket_totals AS (...)', meaning: 'Pre-aggregates `support_tickets` down to **exactly 1 row per customer** independently.' },
+        { token: 'COALESCE(o.total_spent, 0)', meaning: 'Turns `NULL` (customers with zero orders or zero tickets) cleanly into `0`.' },
+      ],
+      whenToUse: [
+        'Whenever you need metrics from two or more independent child tables (orders + tickets, views + purchases), **aggregate each child first** in its own CTE or subquery before joining.',
+        'Always sanity-check `COUNT(*)` before and after adding a `JOIN` — unexpected row growth is the #1 sign of fan-out.',
+      ],
+      whyThisWay:
+        'Relational joins match every qualifying pair of rows. When two independent `1:N` relationships are joined at the same grain, each parent produces an `N × M` **Cartesian product** — so every order is summed once per support ticket, and every ticket is counted once per order.',
+      compareNote: {
+        label: 'Mental model',
+        code: `-- Fan-out (1:N × 1:M): 1 customer -> 3 orders × 3 tickets = 9 rows!\n-- Pre-aggregated (1:1): 1 customer -> 1 order_total + 1 ticket_total = 1 row`,
+        text: 'Think of grain (what one row represents). Joining two summary tables that share the exact same grain (`customer_id` unique in both) makes row multiplication mathematically impossible.',
+      },
+    },
     solutionSql: `WITH order_totals AS (
   SELECT customer_id, SUM(total_amount) AS total_spent
   FROM orders
@@ -933,6 +1374,26 @@ ORDER BY c.id;`,
     buggySql: `SELECT id, name
 FROM departments
 WHERE id NOT IN (SELECT dept_id FROM employees);`,
+    context: {
+      background:
+        'Finding "rows with no match in another table" (an **anti-join**) is one of SQL\'s most famous traps. If you write `id NOT IN (SELECT dept_id FROM employees)` and even **one** employee has `dept_id = NULL`, SQL three-valued logic turns the entire check into `UNKNOWN` and returns **0 rows**!',
+      syntaxBreakdown: [
+        { token: 'NOT EXISTS (...)', meaning: 'Checks whether **any** matching row exists for `d.id`; returns strict two-valued `TRUE` or `FALSE` — completely immune to `NULL`s.' },
+        { token: 'SELECT 1', meaning: 'Standard convention inside `EXISTS` — MySQL only cares whether a row matches, not what columns are listed.' },
+        { token: 'WHERE e.dept_id = d.id', meaning: 'Correlates each employee row to the current department row `d.id`.' },
+      ],
+      whenToUse: [
+        'Always prefer `NOT EXISTS (...)` (or `LEFT JOIN ... WHERE child.id IS NULL`) over `NOT IN (subquery)` whenever the subquery column could ever be `NULL`.',
+        'Static non-null lists like `status NOT IN (\'cancelled\', \'refunded\')` are safe — the trap only bites when a `NULL` can enter the list.',
+      ],
+      whyThisWay:
+        '`d.id NOT IN (1, 2, 3, NULL)` expands to `d.id != 1 AND d.id != 2 AND d.id != 3 AND d.id != NULL`. Because `d.id != NULL` is always `UNKNOWN`, and `TRUE AND UNKNOWN` is `UNKNOWN`, **every** department fails the `WHERE` filter. MySQL 8.4\'s Optimizer also transforms `NOT EXISTS` into an efficient hash/index **anti-join**.',
+      compareNote: {
+        label: 'Equivalent alternative',
+        code: `-- Also NULL-safe (LEFT JOIN anti-join):\nSELECT d.id, d.name\nFROM departments d\nLEFT JOIN employees e ON e.dept_id = d.id\nWHERE e.id IS NULL;`,
+        text: 'Both `NOT EXISTS` and `LEFT JOIN ... WHERE e.id IS NULL` handle `NULL`s safely. `NOT EXISTS` often reads more clearly and lets the Optimizer stop scanning after the first matching employee.',
+      },
+    },
     solutionSql: `SELECT d.id, d.name
 FROM departments d
 WHERE NOT EXISTS (
@@ -968,6 +1429,26 @@ WHERE NOT EXISTS (
     realWorldImpact:
       'Self-joins power org charts, comment threads, duplicate detection, and comparing consecutive records.',
     starterSql: `SELECT * FROM employees;`,
+    context: {
+      background:
+        'Hierarchies like org charts store both employees and their managers inside the **same** `employees` table (each row has a `manager_id` pointing to another row\'s `id`). A **self-join** lets you match each employee row to their manager row by listing the table twice under two different aliases.',
+      syntaxBreakdown: [
+        { token: 'FROM employees e', meaning: 'First copy of the table, aliased `e`, representing the **employee**.' },
+        { token: 'LEFT JOIN employees m', meaning: 'Second virtual copy, aliased `m`, representing the **manager**. `LEFT JOIN` keeps top-level leaders whose `manager_id` is `NULL`.' },
+        { token: 'ON e.manager_id = m.id', meaning: 'Links each employee\'s foreign key (`manager_id`) to their manager\'s primary key (`id`).' },
+      ],
+      whenToUse: [
+        'Use a self-join for 1-level parent/child lookups (employee → manager), finding duplicates inside one table, or comparing two rows in the same table.',
+        'When you need **arbitrary depth** (manager → director → VP → CEO), switch to a `WITH RECURSIVE` CTE instead of chaining endless self-joins.',
+      ],
+      whyThisWay:
+        'SQL treats each table alias (`e` and `m`) as a completely independent row stream during execution, so you **must** qualify every column with its alias (`e.full_name`, `m.full_name`) to avoid ambiguous-column errors (Error 1052).',
+      compareNote: {
+        label: 'Common mistake',
+        code: `-- Drops the CEO / department heads with manager_id IS NULL!\nINNER JOIN employees m ON e.manager_id = m.id\n\n-- Keeps everyone:\nLEFT JOIN employees m ON e.manager_id = m.id`,
+        text: 'Using `INNER JOIN` on a self-referencing hierarchy silently hides every root node (anyone with no manager). Default to `LEFT JOIN` unless you explicitly want to exclude leaders.',
+      },
+    },
     solutionSql: `SELECT
   e.full_name AS employee_name,
   e.role_title,
@@ -1011,6 +1492,26 @@ ORDER BY e.id;`,
 UNION ALL
 SELECT order_code, status, total_amount FROM archived_orders
 ORDER BY order_code;`,
+    context: {
+      background:
+        'When combining rows vertically from two tables with the same shape (like live `orders` and `archived_orders`), SQL gives you two operators: `UNION` removes exact duplicate rows, while `UNION ALL` stacks every row from both queries as-is.',
+      syntaxBreakdown: [
+        { token: 'UNION', meaning: 'Combines both result sets and **deduplicates** exact matching rows (so `ORD-1001` appears only once).' },
+        { token: 'UNION ALL', meaning: 'Combines both result sets with **zero deduplication** — faster, but preserves overlapping rows.' },
+        { token: 'ORDER BY order_code', meaning: 'Placed once at the very end; sorts the **combined** result of both branches.' },
+      ],
+      whenToUse: [
+        'Default to **`UNION ALL`** whenever you already know the branches cannot overlap (or duplicates are intentional) — it avoids expensive dedup work.',
+        'Use **`UNION`** when overlapping records must be collapsed into unique rows.',
+      ],
+      whyThisWay:
+        'To guarantee zero duplicates across `UNION`, MySQL materializes rows into an internal temporary table with a unique check (or sorts/deduplicates them). `UNION ALL` skips that buffer entirely and streams rows straight to the client.',
+      compareNote: {
+        label: 'Shape rule',
+        code: `-- Both SELECT branches must have the SAME column count!\nSELECT order_code, status, total_amount FROM orders\nUNION\nSELECT order_code, status, total_amount FROM archived_orders;`,
+        text: 'If branch 1 returns 3 columns and branch 2 returns 4, MySQL throws Error 1222. The final column names always come from the **first** `SELECT` branch.',
+      },
+    },
     solutionSql: `SELECT order_code, status, total_amount FROM orders
 UNION
 SELECT order_code, status, total_amount FROM archived_orders
@@ -1048,6 +1549,27 @@ ORDER BY order_code;`,
     realWorldImpact:
       'Choosing `ROW_NUMBER()` arbitrarily cuts off tied top performers; `RANK()` skips numbers (`1, 1, 3`); `DENSE_RANK()` produces clean tiers (`1, 1, 2`).',
     starterSql: `SELECT * FROM employees;`,
+    context: {
+      background:
+        'Sometimes you want to rank rows *within* each department — without collapsing each department down to a single row like `GROUP BY` does. **Window functions** calculate rankings across a "window" of related rows while keeping every individual employee row intact.',
+      syntaxBreakdown: [
+        { token: 'DENSE_RANK()', meaning: 'Assigns the same rank to tied salaries and does **not** skip the next number (`1, 1, 2`).' },
+        { token: 'OVER (...)', meaning: 'Marks the function as a **window function** instead of a collapsing aggregate.' },
+        { token: 'PARTITION BY dept_id', meaning: 'Splits rows into separate department windows so rankings reset at `1` for each department.' },
+        { token: 'ORDER BY salary DESC', meaning: 'Determines ranking order inside each partition (highest salary gets rank `1`).' },
+      ],
+      whenToUse: [
+        'Use `DENSE_RANK()` for clean leaderboard tiers where ties share a spot and no rank numbers are skipped (`1, 1, 2`).',
+        'Use `RANK()` for competition standings that leave gaps (`1, 1, 3`), or `ROW_NUMBER()` when you need strictly unique positions (`1, 2, 3`) such as picking exactly 1 winner.',
+      ],
+      whyThisWay:
+        'MySQL 8.0+ / 8.4 computes window functions **after** `FROM`, `WHERE`, `GROUP BY`, and `HAVING`, but **before** `SELECT` finishes and `ORDER BY` sorts the final output. That means you cannot filter `WHERE salary_rank = 1` directly — wrap the query in a CTE first.',
+      compareNote: {
+        label: 'Tie comparison (175k, 175k, 140k)',
+        code: `ROW_NUMBER() -> 1, 2, 3   (breaks tie arbitrarily)\nRANK()       -> 1, 1, 3   (skips rank 2)\nDENSE_RANK() -> 1, 1, 2   (no gaps)`,
+        text: 'Picking the wrong ranking function is subtle because it only shows up when two rows tie. Always test your query with tied values!',
+      },
+    },
     solutionSql: `SELECT
   dept_id,
   full_name,
@@ -1095,6 +1617,26 @@ ORDER BY dept_id ASC, salary_rank ASC, full_name ASC;`,
 FROM orders
 WHERE status = 'paid'
 ORDER BY created_at, id;`,
+    context: {
+      background:
+        'Most developers assume `SUM(total_amount) OVER (ORDER BY created_at)` adds one row at a time. Surprise: whenever you add `ORDER BY` inside `OVER (...)` without naming a frame, SQL secretly defaults to **`RANGE`** — which lumps together every row sharing the exact same timestamp and makes the running total jump in unison!',
+      syntaxBreakdown: [
+        { token: 'ROWS BETWEEN ...', meaning: 'Defines a **physical row frame** — counts exact individual rows regardless of tied values.' },
+        { token: 'UNBOUNDED PRECEDING AND CURRENT ROW', meaning: 'Includes every row from the start of the partition up through **this exact row**.' },
+        { token: 'ORDER BY created_at, id', meaning: 'Adds `id` as a unique tie-breaker so rows with identical timestamps always accumulate in a deterministic order.' },
+      ],
+      whenToUse: [
+        'Always write `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW` plus a unique tie-breaker (`id`) for running totals and ledger balances.',
+        'Use `RANGE` intentionally only when you *want* peer rows sharing the same timestamp or date to share the exact same cumulative total (or for calendar offsets like `INTERVAL 7 DAY PRECEDING`).',
+      ],
+      whyThisWay:
+        'By ANSI SQL specification, adding `ORDER BY` to a window clause sets the default frame to `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. MySQL follows the standard strictly — grouping all peer rows that match the `ORDER BY` key together before computing the sum.',
+      compareNote: {
+        label: 'Mental model',
+        code: `RANGE (default): sums "up to this value"  -> ties jump together!\nROWS (explicit): sums "up to this row"    -> strict 1-by-1 ledger`,
+        text: 'Without a unique tie-breaker like `id`, even `ROWS` can flip two tied rows between executions. Always pair `ROWS` with a deterministic sort key.',
+      },
+    },
     solutionSql: `SELECT
   id, order_code, created_at, total_amount,
   SUM(total_amount) OVER (
@@ -1138,6 +1680,27 @@ ORDER BY created_at, id;`,
     realWorldImpact:
       'Instead of firing N+1 recursive queries in application code for nested menus, org charts, or comment threads, one recursive CTE resolves the entire tree cleanly.',
     starterSql: `SELECT * FROM categories;`,
+    context: {
+      background:
+        'Self-joins only walk a fixed number of levels — if your category tree can be 2, 5, or 10 levels deep, you need recursion. A **recursive CTE (`WITH RECURSIVE`)** starts at the root categories (`parent_id IS NULL`) and keeps joining child categories level by level until the entire tree is resolved in one query.',
+      syntaxBreakdown: [
+        { token: 'WITH RECURSIVE category_tree AS', meaning: 'Allows the CTE to reference its own name inside its definition.' },
+        { token: 'CAST(name AS CHAR(255)) AS path', meaning: 'Anchor query: seeds root rows and **reserves enough character width** so concatenated paths do not truncate!' },
+        { token: 'UNION ALL', meaning: 'Separates the anchor (run once) from the recursive step (repeated until 0 new rows match).' },
+        { token: 'CONCAT(ct.path, \' > \', c.name)', meaning: 'Appends each child category\'s name onto its parent\'s breadcrumb path.' },
+      ],
+      whenToUse: [
+        'Use `WITH RECURSIVE` for nested category breadcrumbs, org charts, folder trees, or bill-of-materials hierarchies.',
+        'Avoid unbounded recursion on cyclic graphs (like friend networks) without tracking visited IDs — MySQL stops at `cte_max_recursion_depth` (default `1000`) and throws Error 3636.',
+      ],
+      whyThisWay:
+        'MySQL locks the output column data types and max lengths from the **anchor `SELECT` alone** — never expanding them during later iterations. Without `CAST(name AS CHAR(255))`, a short root name like `Books` would silently truncate or fail with **Error 1406 (Data too long)** as soon as a child path gets concatenated.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- MySQL: needs CAST so path won't truncate!\nCAST(name AS CHAR(255)) AS path\n\n-- PostgreSQL: TEXT has no fixed length cap\nname::text AS path`,
+        text: 'Both databases use the same `WITH RECURSIVE` syntax, but MySQL requires an explicit width cast (and uses `CONCAT()` instead of `||` unless `PIPES_AS_CONCAT` SQL mode is enabled).',
+      },
+    },
     solutionSql: `WITH RECURSIVE category_tree AS (
   SELECT id, name, parent_id, CAST(name AS CHAR(255)) AS path
   FROM categories
@@ -1191,6 +1754,26 @@ ORDER BY path;`,
 FROM customers
 WHERE preferences -> '$.tier' = 'pro'
 ORDER BY id;`,
+    context: {
+      background:
+        'MySQL stores native binary `JSON` columns so you can read nested fields like `preferences.tier` directly in SQL. The catch is that MySQL has **two** arrow operators: `->` returns JSON (keeping literal double quotes around strings like `"pro"`), whereas `->>` unquotes it into plain SQL text (`pro`).',
+      syntaxBreakdown: [
+        { token: '-> \'$.tier\'', meaning: 'Shorthand for `JSON_EXTRACT(preferences, \'$.tier\')` — returns a **JSON value** (strings keep surrounding `"` quotes).' },
+        { token: '->> \'$.tier\'', meaning: 'Shorthand for `JSON_UNQUOTE(JSON_EXTRACT(...))` — returns a plain **unquoted text** string.' },
+        { token: '\'$.tier\'', meaning: 'JSONPath expression: `$` means the root JSON document, and `.tier` selects the `tier` key.' },
+      ],
+      whenToUse: [
+        'Use **`->>`** almost every time you display a string field in UI output or compare it to a normal SQL string (`= \'pro\'`).',
+        'Use **`->`** when passing a nested JSON object/array to another JSON function like `JSON_CONTAINS()` or `JSON_LENGTH()`.',
+      ],
+      whyThisWay:
+        'MySQL stores `JSON` internally in a parsed binary format (not raw text), so `->` preserves JSON type info — including quotes to distinguish string `"123"` from number `123` or `null`. `->>` explicitly unwraps that JSON scalar into a regular SQL `LONGTEXT` value.',
+      compareNote: {
+        label: 'In PostgreSQL',
+        code: `-- MySQL uses JSONPath ('$.tier'):\npreferences ->> '$.tier'\n\n-- PostgreSQL uses bare key names ('tier'):\npreferences ->> 'tier'`,
+        text: 'Both MySQL and PostgreSQL share the exact same `->` (JSON) vs `->>` (unquoted text) convention! Only the path syntax after the arrow differs.',
+      },
+    },
     solutionSql: `SELECT id, full_name, preferences ->> '$.tier' AS tier
 FROM customers
 WHERE preferences ->> '$.tier' = 'pro'
@@ -1234,6 +1817,26 @@ ORDER BY id;`,
 SELECT id, customer_id, status, amount, created_at
 FROM activity_log
 WHERE event_type = 'purchase';`,
+    context: {
+      background:
+        'When a table is small, every query feels instant — even if MySQL reads every single row on disk. Adding a B+Tree **index** on the filtered column is like adding a book\'s back-of-the-book index: instead of flipping through all 600 rows (`type = ALL`), InnoDB jumps straight to the matching entries (`type = ref`).',
+      syntaxBreakdown: [
+        { token: 'CREATE INDEX idx_activity_event', meaning: 'Creates a named secondary B+Tree index stored alongside the table.' },
+        { token: 'ON activity_log (event_type)', meaning: 'Sorts index leaf nodes by `event_type` so lookups for `\'purchase\'` are contiguous.' },
+        { token: 'type = ALL vs ref', meaning: 'In `EXPLAIN`, `ALL` means a full table scan; `ref` means an efficient non-unique index lookup.' },
+      ],
+      whenToUse: [
+        'Add indexes to high-read columns used frequently in `WHERE`, `JOIN ... ON`, or `ORDER BY` — especially when a filter matches a small fraction of rows.',
+        'Do **not** index every column blindly: each extra index slows down `INSERT` / `UPDATE` / `DELETE` writes and consumes RAM in the InnoDB Buffer Pool.',
+      ],
+      whyThisWay:
+        'InnoDB organizes secondary indexes as balanced **B+Trees** whose leaf nodes store `(indexed_column, primary_key)`. Finding `event_type = \'purchase\'` takes only a few tree hops (`O(log N)`) to locate matching primary keys, instead of scanning every 16 KB table page.',
+      compareNote: {
+        label: 'EXPLAIN health ladder',
+        code: `Best  -> const / eq_ref   (1 exact row via PK or UNIQUE)\nGood  -> ref / range      (matching slice via index)\nBad   -> ALL              (full table scan — every row!)`,
+        text: 'Whenever you see `type = ALL` on a large table in `EXPLAIN`, check whether a missing index (or an index-killing expression) is forcing a full scan.',
+      },
+    },
     solutionSql: `SELECT id, customer_id, status, amount, created_at
 FROM activity_log
 WHERE event_type = 'purchase';`,
@@ -1280,6 +1883,25 @@ WHERE event_type = 'purchase';`,
 SELECT id, customer_id, event_type, created_at
 FROM activity_log
 WHERE YEAR(created_at) = 2026;`,
+    context: {
+      background:
+        'Adding an index is only half the battle — you also have to write `WHERE` so MySQL can **use** it! A condition is called **sargable** (**S**earch **ARG**ument-**ABLE**) when the indexed column stands alone on one side of the operator. Wrapping it in `YEAR(created_at)` forces MySQL to run the function on every single row, killing the index.',
+      syntaxBreakdown: [
+        { token: 'YEAR(created_at) = 2026', meaning: '**Non-sargable**: hides `created_at` inside a function, so InnoDB cannot seek in the B+Tree (`type = ALL`).' },
+        { token: 'created_at >= \'2026-01-01\' AND created_at < \'2027-01-01\'', meaning: '**Sargable** half-open range: leaves `created_at` bare so InnoDB jumps straight to the start and stop keys (`type = range`).' },
+      ],
+      whenToUse: [
+        'Move calculations, casts, and functions (`YEAR()`, `DATE()`, `LOWER()`, `+ 1`) **off** the indexed column and onto the literal value side whenever possible.',
+        'If you truly must query an expression frequently (like `MONTH(created_at)` across all years), MySQL 8.0+ / 8.4 supports **functional indexes**: `ON tbl ((MONTH(created_at)))`.',
+      ],
+      whyThisWay:
+        'An InnoDB B+Tree on `created_at` stores raw chronological timestamps in sorted order — **not** precomputed `YEAR()` values. Because the Optimizer cannot invert arbitrary functions into a sorted key range, it gives up on the index and scans the entire table.',
+      compareNote: {
+        label: 'Other common index killers',
+        code: `-- Bad (non-sargable):        -- Good (sargable):\nWHERE YEAR(ts) = 2026          WHERE ts >= '2026-01-01' AND ts < '2027-01-01'\nWHERE DATE(ts) = '2026-01-15'  WHERE ts >= '2026-01-15' AND ts < '2026-01-16'\nWHERE id + 1 = 50              WHERE id = 49`,
+        text: 'The same rule applies to leading-wildcard `LIKE \'%foo\'` and implicit type mismatches (`varchar_col = 0`). Keep the indexed column bare!',
+      },
+    },
     solutionSql: `SELECT id, customer_id, event_type, created_at
 FROM activity_log
 WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
@@ -1322,6 +1944,26 @@ WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
     realWorldImpact:
       'A Covering Index lets InnoDB answer the query strictly from the compact secondary index without performing expensive random bookmark lookups into the Clustered Index.',
     starterSql: `SELECT * FROM activity_log;`,
+    context: {
+      background:
+        'When a query filters on **multiple** columns at once, a single **composite index** outperforms separate single-column indexes — if the columns are listed in the right order! Following the **ESR rule** (**E**quality, **S**ort, **R**ange) and appending any extra `SELECT` column creates a **covering index** that answers the entire query straight from the index.',
+      syntaxBreakdown: [
+        { token: '(event_type, status, ...)', meaning: '**Equality columns first**: both `event_type = \'purchase\'` and `status = \'ok\'` pin the search to one contiguous slice of the B+Tree.' },
+        { token: '(..., created_at, ...)', meaning: '**Range column after equality**: inside that slice, rows are already sorted chronologically for `>= ... AND < ...`.' },
+        { token: '(..., amount)', meaning: 'Appends the remaining `SELECT` column so InnoDB never has to jump back to the main table (**Covering Index**).' },
+      ],
+      whenToUse: [
+        'Order composite index columns by the **leftmost prefix rule** and **ESR**: exact `=` filters first, then `ORDER BY` (if possible), then range filters (`>`, `<`, `BETWEEN`).',
+        'Append 1–2 small columns at the end only for hot queries where avoiding table lookups gives a measurable win.',
+      ],
+      whyThisWay:
+        'Because a composite B+Tree sorts by column 1, then column 2, then column 3, putting a range column (`created_at`) **before** `status` scatters `status = \'ok\'` rows throughout the range. Putting equality first keeps matches contiguous, and including `amount` lets MySQL report **`Using index`** (covering) with zero random clustered-index bookmark lookups.',
+      compareNote: {
+        label: 'Leftmost prefix rule',
+        code: `-- Index: (event_type, status, created_at, amount)\n-- Uses index: WHERE event_type = ...\n-- Uses index: WHERE event_type = ... AND status = ...\n-- Uses index: WHERE event_type = ... AND status = ... AND created_at >= ...\n-- CANNOT seek: WHERE status = ...  (skips leftmost column!)`,
+        text: 'A composite index works like a phonebook sorted by `(LastName, FirstName)`: you can look up by LastName alone, or LastName + FirstName — never by FirstName alone.',
+      },
+    },
     solutionSql: `SELECT event_type, status, created_at, amount
 FROM activity_log
 WHERE event_type = 'purchase'

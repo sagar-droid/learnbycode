@@ -179,6 +179,25 @@ export interface SyntaxBlock {
   code: string;
 }
 
+export interface SyntaxBreakdownItem {
+  token: string;
+  meaning: string;
+}
+
+export interface ComparisonNote {
+  label: string;
+  code?: string;
+  text: string;
+}
+
+export interface LessonContext {
+  background: string;
+  syntaxBreakdown: SyntaxBreakdownItem[];
+  whenToUse: string[];
+  whyThisWay: string;
+  compareNote?: ComparisonNote;
+}
+
 export interface Challenge {
   id: string;
   number: number;
@@ -193,6 +212,7 @@ export interface Challenge {
   starterSql: string;
   buggySql?: string;
   syntaxBlocks?: SyntaxBlock[];
+  context?: LessonContext;
   solutionSql: string;
   expectedQuery?: string; // Executed on template DB to compute canonical expected result
   setupSql?: string; // Optional extra note/reset needed

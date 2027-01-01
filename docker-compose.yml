@@ -22,6 +22,27 @@ services:
       retries: 20
       start_period: 15s
 
+  postgres:
+    image: postgres:17-alpine
+    container_name: learnbycode-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ""
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: lbc_workgrid_tpl
+    # Mapped to 5433 on host to avoid conflicting with any local Postgres on 5432
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
   app:
     build:
       context: .
@@ -31,6 +52,8 @@ services:
     depends_on:
       mysql:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     environment:
       PORT: "4000"
       MYSQL_HOST: mysql
@@ -38,8 +61,14 @@ services:
       MYSQL_USER: root
       MYSQL_PASSWORD: ""
       MYSQL_TEMPLATE_DB: lbc_shoppulse_tpl
+      PG_HOST: postgres
+      PG_PORT: "5432"
+      PG_USER: postgres
+      PG_PASSWORD: ""
+      PG_TEMPLATE_DB: lbc_workgrid_tpl
     ports:
       - "4000:4000"
 
 volumes:
   mysql_data:
+  postgres_data:

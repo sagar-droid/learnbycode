@@ -91,14 +91,15 @@ function compareRows(
 export function verifyChallengeResult(
   challenge: Challenge,
   bundle: ExecutionBundle,
-  expectedResult?: QueryResult
+  expectedResult?: QueryResult,
+  engineLabel = 'MySQL 8.4'
 ): VerificationResult {
   const checks: VerificationResult['checks'] = [];
   const { assertion } = challenge;
   const actual = bundle.query;
 
   checks.push({
-    label: 'Query executes cleanly in MySQL 8.4',
+    label: `Query executes cleanly in ${engineLabel}`,
     passed: true,
     detail: `Completed in ${actual.durationMs} ms`,
   });
@@ -180,7 +181,7 @@ export function verifyChallengeResult(
           passed: Boolean(usedKey),
           detail: usedKey
             ? `Using index \`${usedKey.chosenKey}\` on \`${usedKey.table}\`.`
-            : 'No index was chosen (key: NULL). Check index columns or non-sargable functions like YEAR(col).',
+            : 'No index was chosen (key: NULL). Check index columns or non-sargable functions wrapping the column.',
         });
       }
 

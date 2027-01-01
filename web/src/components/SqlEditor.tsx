@@ -4,7 +4,7 @@ import { EditorView, keymap } from '@codemirror/view';
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags as t } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
-import { MySQL, sql } from '@codemirror/lang-sql';
+import { MySQL, PostgreSQL, sql } from '@codemirror/lang-sql';
 import { TableSchema } from '../types';
 
 export type ThemeMode = 'light' | 'dark';
@@ -16,6 +16,7 @@ interface SqlEditorProps {
   onVerify?: () => void;
   schema: TableSchema[];
   theme: ThemeMode;
+  dialect?: 'mysql' | 'postgres';
 }
 
 const lightHighlight = HighlightStyle.define([
@@ -49,6 +50,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
   onVerify,
   schema,
   theme,
+  dialect = 'mysql',
 }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -117,7 +119,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       extensions: [
         basicSetup,
         sql({
-          dialect: MySQL,
+          dialect: dialect === 'postgres' ? PostgreSQL : MySQL,
           schema: schemaObj,
           upperCaseKeywords: true,
         }),
@@ -140,7 +142,7 @@ export const SqlEditor: React.FC<SqlEditorProps> = ({
       viewRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schemaKey, theme]);
+  }, [schemaKey, theme, dialect]);
 
   useEffect(() => {
     const view = viewRef.current;

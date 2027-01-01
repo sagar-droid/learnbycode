@@ -19,7 +19,9 @@ interface HomePageProps {
   onSelectTrack: (trackId: string) => void;
   onStartMysqlDirect: () => void;
   solvedCount: number;
+  postgresSolvedCount: number;
   gitSolvedCount: number;
+  terminalSolvedCount: number;
 }
 
 interface TrackCard {
@@ -48,9 +50,9 @@ const LEARNING_TRACKS: TrackCard[] = [
     name: 'PostgreSQL 17',
     category: 'Databases',
     description:
-      'Deep dive into Postgres internals, JSONB indexing, MVCC snapshots, lateral joins, and side-by-side differences from MySQL.',
-    meta: 'Planned track',
-    status: 'coming-soon',
+      'Real Postgres 17 with strict typing, ILIKE, TEXT[] arrays, JSONB, GIN indexes, DISTINCT ON, and FILTER (WHERE ...).',
+    meta: '16 lessons • Live Postgres',
+    status: 'live',
     icon: Layers,
   },
   {
@@ -68,9 +70,9 @@ const LEARNING_TRACKS: TrackCard[] = [
     name: 'Terminal & Linux',
     category: 'Developer Tools',
     description:
-      'Get comfortable with files, pipes, grep, permissions, environment variables, and shell scripting in a safe sandbox.',
-    meta: 'Planned track',
-    status: 'coming-soon',
+      'Get comfortable with files, pipes, grep, find, redirection, and permissions inside a live visual Linux filesystem.',
+    meta: '12 lessons • Live shell',
+    status: 'live',
     icon: Terminal,
   },
   {
@@ -101,7 +103,9 @@ export const HomePage: React.FC<HomePageProps> = ({
   onSelectTrack,
   onStartMysqlDirect,
   solvedCount,
+  postgresSolvedCount,
   gitSolvedCount,
+  terminalSolvedCount,
 }) => {
   return (
     <div className="min-h-screen bg-surface-0 text-ink-1 flex flex-col">
@@ -239,8 +243,12 @@ export const HomePage: React.FC<HomePageProps> = ({
                       <span className="text-ink-4">
                         {track.id === 'mysql-8.4' && solvedCount > 0
                           ? `${solvedCount}/32 lessons completed`
+                          : track.id === 'postgres-17' && postgresSolvedCount > 0
+                          ? `${postgresSolvedCount}/16 lessons completed`
                           : track.id === 'git' && gitSolvedCount > 0
                           ? `${gitSolvedCount}/12 lessons completed`
+                          : track.id === 'terminal' && terminalSolvedCount > 0
+                          ? `${terminalSolvedCount}/12 lessons completed`
                           : track.meta}
                       </span>
                       {isLive && (

@@ -8,6 +8,7 @@ import {
   ExecutionBundle,
   MySqlLayerId,
   TableSchema,
+  TrackId,
   VerificationResult,
 } from './types';
 import { Header } from './components/Header';
@@ -19,21 +20,41 @@ import { ResultsPane } from './components/ResultsPane';
 import { InternalsDrawer } from './components/InternalsDrawer';
 import { HomePage } from './components/HomePage';
 import { MySqlIntroPage } from './components/MySqlIntroPage';
+import { PostgresIntroPage } from './components/PostgresIntroPage';
 import { GitIntroPage } from './components/GitIntroPage';
 import { GitWorkbench } from './components/GitWorkbench';
 import { gitLessons } from './tracks/git/gitChallenges';
+import { TerminalIntroPage } from './components/TerminalIntroPage';
+import { TerminalWorkbench } from './components/TerminalWorkbench';
+import { terminalLessons } from './tracks/terminal/terminalChallenges';
 import { AppRoute, buildPath, parseRoute } from './router';
 
-type AppView = 'home' | 'mysql-intro' | 'workbench' | 'git-intro' | 'git-workbench';
+type AppView =
+  | 'home'
+  | 'mysql-intro'
+  | 'postgres-intro'
+  | 'workbench'
+  | 'git-intro'
+  | 'git-workbench'
+  | 'terminal-intro'
+  | 'terminal-workbench';
 
-const SOLVED_KEY = 'lbc_solved_mysql_v1';
+const MYSQL_SOLVED_KEY = 'lbc_solved_mysql_v1';
+const PG_SOLVED_KEY = 'lbc_solved_postgres_v1';
 const GIT_SOLVED_KEY = 'lbc_solved_git_v1';
+const TERMINAL_SOLVED_KEY = 'lbc_solved_terminal_v1';
 const THEME_KEY = 'lbc_theme';
-const PLAYGROUND_SQL = `-- Try typing any SELECT query — results update live as you type!
+
+const MYSQL_PLAYGROUND_SQL = `-- Try typing any SELECT query — results update live as you type!
 SELECT id, order_code, status, total_amount
 FROM orders
 WHERE status = 'paid'
 ORDER BY total_amount DESC;`;
+
+const PG_PLAYGROUND_SQL = `-- Real PostgreSQL 17 (WorkGrid SaaS database)!
+SELECT id, name, plan, metadata ->> 'industry' AS industry
+FROM workspaces
+ORDER BY id;`;
 
 function isSafeAutoRunSql(raw: string): boolean {
   const cleaned = raw
@@ -50,31 +71,54 @@ function isMutatingSql(raw: string): boolean {
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .trim();
   if (!cleaned) return false;
-  return /^(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|RENAME)\b/i.test(cleaned);
+  return /^(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE|RENAME|ANALYZE)\b/i.test(cleaned);
+}
+
+function loadSet(key: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(key);
+    return new Set(raw ? JSON.parse(raw) : []);
+  } catch {
+    return new Set();
+  }
 }
 
 export default function App() {
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const activeTrackId = 'mysql-8.4';
-
-  const [schema, setSchema] = useState<TableSchema[]>([]);
-  const [challenges, setChallenges] = useState<Challenge[]>([]);
-  const [commands, setCommands] = useState<CommandReference[]>([]);
-
   const initialRoute = useRef<AppRoute>(parseRoute(window.location.pathname)).current;
+
+  const [activeTrackId, setActiveTrackId] = useState<TrackId>(() =>
+    initialRoute.view === 'postgres-intro' ||
+    initialRoute.view === 'postgres-lesson' ||
+    initialRoute.view === 'postgres-playground'
+      ? 'postgres-17'
+      : 'mysql-8.4'
+  );
 
   const [view, setView] = useState<AppView>(() => {
     if (initialRoute.view === 'mysql-intro') return 'mysql-intro';
-    if (initialRoute.view === 'mysql-lesson' || initialRoute.view === 'mysql-playground') return 'workbench';
+    if (initialRoute.view === 'postgres-intro') return 'postgres-intro';
+    if (
+      initialRoute.view === 'mysql-lesson' ||
+      initialRoute.view === 'mysql-playground' ||
+      initialRoute.view === 'postgres-lesson' ||
+      initialRoute.view === 'postgres-playground'
+    ) {
+      return 'workbench';
+    }
     if (initialRoute.view === 'git-intro') return 'git-intro';
     if (initialRoute.view === 'git-lesson' || initialRoute.view === 'git-sandbox') return 'git-workbench';
+    if (initialRoute.view === 'terminal-intro') return 'terminal-intro';
+    if (initialRoute.view === 'terminal-lesson' || initialRoute.view === 'terminal-sandbox') return 'terminal-workbench';
     return 'home';
   });
-  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() =>
-    initialRoute.view === 'mysql-lesson' ? initialRoute.lessonId : null
-  );
+
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() => {
+    if (initialRoute.view === 'mysql-lesson' || initialRoute.view === 'postgres-lesson') {
+      return initialRoute.lessonId;
+    }
+    return null;
+  });
+
   const [activeGitLessonId, setActiveGitLessonId] = useState<string | null>(() =>
     initialRoute.view === 'git-lesson'
       ? initialRoute.lessonId
@@ -83,37 +127,23 @@ export default function App() {
       : gitLessons[0]?.id || null
   );
 
-  const navigate = useCallback((route: AppRoute, replace = false) => {
-    const nextPath = buildPath(route);
-    if (window.location.pathname !== nextPath) {
-      if (replace) {
-        window.history.replaceState(null, '', nextPath);
-      } else {
-        window.history.pushState(null, '', nextPath);
-      }
-    }
-    if (route.view === 'home') {
-      setView('home');
-    } else if (route.view === 'mysql-intro') {
-      setView('mysql-intro');
-    } else if (route.view === 'mysql-playground') {
-      setActiveChallengeId(null);
-      setView('workbench');
-    } else if (route.view === 'mysql-lesson') {
-      setActiveChallengeId(route.lessonId);
-      setView('workbench');
-    } else if (route.view === 'git-intro') {
-      setView('git-intro');
-    } else if (route.view === 'git-sandbox') {
-      setActiveGitLessonId(null);
-      setView('git-workbench');
-    } else if (route.view === 'git-lesson') {
-      setActiveGitLessonId(route.lessonId);
-      setView('git-workbench');
-    }
-    window.scrollTo(0, 0);
-  }, []);
-  const [sql, setSql] = useState<string>(PLAYGROUND_SQL);
+  const [activeTerminalLessonId, setActiveTerminalLessonId] = useState<string | null>(() =>
+    initialRoute.view === 'terminal-lesson'
+      ? initialRoute.lessonId
+      : initialRoute.view === 'terminal-sandbox'
+      ? null
+      : terminalLessons[0]?.id || null
+  );
+
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [schema, setSchema] = useState<TableSchema[]>([]);
+  const [challenges, setChallenges] = useState<Challenge[]>([]);
+  const [commands, setCommands] = useState<CommandReference[]>([]);
+  const loadedTrackRef = useRef<TrackId | null>(null);
+
+  const [sql, setSql] = useState<string>(MYSQL_PLAYGROUND_SQL);
   const [liveEnabled, setLiveEnabled] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     try {
@@ -123,20 +153,10 @@ export default function App() {
     }
   });
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // ignore storage errors
-    }
-  }, [theme]);
-
   const [running, setRunning] = useState(false);
   const [checking, setChecking] = useState(false);
   const [resetting, setResetting] = useState(false);
 
-  // Keeps the last successful table visible while the user is mid-typing!
   const [displayBundle, setDisplayBundle] = useState<ExecutionBundle | null>(null);
   const [liveError, setLiveError] = useState<ErrorDiagnosis | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
@@ -150,46 +170,91 @@ export default function App() {
   const reqSeqRef = useRef(0);
   const skipNextAutoRunRef = useRef(false);
 
-  const [solvedIds, setSolvedIds] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(SOLVED_KEY);
-      return new Set(raw ? JSON.parse(raw) : []);
-    } catch {
-      return new Set();
-    }
-  });
-
-  const [gitSolvedIds, setGitSolvedIds] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(GIT_SOLVED_KEY);
-      return new Set(raw ? JSON.parse(raw) : []);
-    } catch {
-      return new Set();
-    }
-  });
+  const [mysqlSolvedIds, setMysqlSolvedIds] = useState<Set<string>>(() => loadSet(MYSQL_SOLVED_KEY));
+  const [pgSolvedIds, setPgSolvedIds] = useState<Set<string>>(() => loadSet(PG_SOLVED_KEY));
+  const [gitSolvedIds, setGitSolvedIds] = useState<Set<string>>(() => loadSet(GIT_SOLVED_KEY));
+  const [terminalSolvedIds, setTerminalSolvedIds] = useState<Set<string>>(() => loadSet(TERMINAL_SOLVED_KEY));
 
   useEffect(() => {
-    localStorage.setItem(SOLVED_KEY, JSON.stringify(Array.from(solvedIds)));
-  }, [solvedIds]);
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      localStorage.setItem(THEME_KEY, theme);
+    } catch {
+      // ignore
+    }
+  }, [theme]);
 
-  useEffect(() => {
-    localStorage.setItem(GIT_SOLVED_KEY, JSON.stringify(Array.from(gitSolvedIds)));
-  }, [gitSolvedIds]);
+  useEffect(() => localStorage.setItem(MYSQL_SOLVED_KEY, JSON.stringify(Array.from(mysqlSolvedIds))), [mysqlSolvedIds]);
+  useEffect(() => localStorage.setItem(PG_SOLVED_KEY, JSON.stringify(Array.from(pgSolvedIds))), [pgSolvedIds]);
+  useEffect(() => localStorage.setItem(GIT_SOLVED_KEY, JSON.stringify(Array.from(gitSolvedIds))), [gitSolvedIds]);
+  useEffect(() => localStorage.setItem(TERMINAL_SOLVED_KEY, JSON.stringify(Array.from(terminalSolvedIds))), [terminalSolvedIds]);
+
+  const solvedIds = activeTrackId === 'postgres-17' ? pgSolvedIds : mysqlSolvedIds;
+  const setSolvedIds = activeTrackId === 'postgres-17' ? setPgSolvedIds : setMysqlSolvedIds;
+  const defaultPlaygroundSql = activeTrackId === 'postgres-17' ? PG_PLAYGROUND_SQL : MYSQL_PLAYGROUND_SQL;
+  const trackLabel = activeTrackId === 'postgres-17' ? 'PostgreSQL 17' : 'MySQL 8.4';
+
+  const navigate = useCallback((route: AppRoute, replace = false) => {
+    const nextPath = buildPath(route);
+    if (window.location.pathname !== nextPath) {
+      if (replace) window.history.replaceState(null, '', nextPath);
+      else window.history.pushState(null, '', nextPath);
+    }
+    if (route.view === 'home') setView('home');
+    else if (route.view === 'mysql-intro') {
+      setActiveTrackId('mysql-8.4');
+      setView('mysql-intro');
+    } else if (route.view === 'mysql-playground') {
+      setActiveTrackId('mysql-8.4');
+      setActiveChallengeId(null);
+      setView('workbench');
+    } else if (route.view === 'mysql-lesson') {
+      setActiveTrackId('mysql-8.4');
+      setActiveChallengeId(route.lessonId);
+      setView('workbench');
+    } else if (route.view === 'postgres-intro') {
+      setActiveTrackId('postgres-17');
+      setView('postgres-intro');
+    } else if (route.view === 'postgres-playground') {
+      setActiveTrackId('postgres-17');
+      setActiveChallengeId(null);
+      setView('workbench');
+    } else if (route.view === 'postgres-lesson') {
+      setActiveTrackId('postgres-17');
+      setActiveChallengeId(route.lessonId);
+      setView('workbench');
+    } else if (route.view === 'git-intro') setView('git-intro');
+    else if (route.view === 'git-sandbox') {
+      setActiveGitLessonId(null);
+      setView('git-workbench');
+    } else if (route.view === 'git-lesson') {
+      setActiveGitLessonId(route.lessonId);
+      setView('git-workbench');
+    } else if (route.view === 'terminal-intro') setView('terminal-intro');
+    else if (route.view === 'terminal-sandbox') {
+      setActiveTerminalLessonId(null);
+      setView('terminal-workbench');
+    } else if (route.view === 'terminal-lesson') {
+      setActiveTerminalLessonId(route.lessonId);
+      setView('terminal-workbench');
+    }
+    window.scrollTo(0, 0);
+  }, []);
 
   const refreshSchema = useCallback(async () => {
     try {
       const res = await api.getSchema(activeTrackId);
       setSchema(res.schema);
     } catch {
-      // ignore transient refresh failure
+      // ignore transient error
     }
-  }, []);
+  }, [activeTrackId]);
 
   const executeQuery = useCallback(
-    async (queryToRun: string) => {
+    async (queryToRun: string, trackOverride?: TrackId) => {
+      const targetTrack = trackOverride || activeTrackId;
       const mySeq = ++reqSeqRef.current;
-      const cleaned = queryToRun.trim();
-      if (!cleaned) {
+      if (!queryToRun.trim()) {
         setLiveError(null);
         setStatusNotice(null);
         return;
@@ -198,18 +263,17 @@ export default function App() {
       setRunning(true);
       setStatusNotice(null);
       try {
-        const res = await api.execute(activeTrackId, queryToRun);
-        // Ignore stale out-of-order responses from earlier keystrokes
+        const res = await api.execute(targetTrack, queryToRun);
         if (mySeq !== reqSeqRef.current) return;
 
         if (res.query.error) {
-          // Keep the last good table visible! Show error in the small strip only.
           setLiveError(res.query.error);
         } else {
           setLiveError(null);
           setDisplayBundle(res);
           if (['DDL', 'INSERT', 'UPDATE', 'DELETE'].includes(res.query.statementType)) {
-            refreshSchema();
+            const schemaRes = await api.getSchema(targetTrack);
+            setSchema(schemaRes.schema);
           }
         }
       } catch (err: any) {
@@ -222,82 +286,110 @@ export default function App() {
           howToFix: ['Refresh the page or restart docker compose.'],
         });
       } finally {
-        if (mySeq === reqSeqRef.current) {
-          setRunning(false);
-        }
+        if (mySeq === reqSeqRef.current) setRunning(false);
       }
     },
-    [refreshSchema]
+    [activeTrackId]
   );
 
-  // Initial bootstrap — respects the URL route so refreshing any lesson stays right on that lesson!
+  // Bootstrap active SQL track whenever it changes (MySQL 8.4 ↔ PostgreSQL 17)
   useEffect(() => {
-    async function init() {
-      try {
-        const boot = await api.bootstrap(activeTrackId);
+    if (loadedTrackRef.current === activeTrackId) return;
+    let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
+    setVerification(null);
+    setDisplayBundle(null);
+    setLiveError(null);
+
+    api
+      .bootstrap(activeTrackId)
+      .then((boot) => {
+        if (cancelled) return;
+        loadedTrackRef.current = activeTrackId;
         setSchema(boot.schema);
         setChallenges(boot.challenges);
         setCommands(boot.commands);
-        if (initialRoute.view === 'mysql-playground') {
-          setActiveChallengeId(null);
+
+        const isPlayRoute =
+          initialRoute.view === 'mysql-playground' || initialRoute.view === 'postgres-playground';
+        if (activeChallengeId === null && isPlayRoute) {
+          const pgSql = activeTrackId === 'postgres-17' ? PG_PLAYGROUND_SQL : MYSQL_PLAYGROUND_SQL;
           skipNextAutoRunRef.current = true;
-          setSql(PLAYGROUND_SQL);
-          executeQuery(PLAYGROUND_SQL);
-        } else if (initialRoute.view === 'mysql-lesson') {
+          setSql(pgSql);
+          executeQuery(pgSql, activeTrackId);
+        } else {
           const target =
-            boot.challenges.find((c) => c.id === initialRoute.lessonId) ||
-            boot.challenges[0];
+            boot.challenges.find((c) => c.id === activeChallengeId) || boot.challenges[0];
           if (target) {
             setActiveChallengeId(target.id);
             skipNextAutoRunRef.current = true;
             setSql(target.starterSql);
             if (isSafeAutoRunSql(target.starterSql)) {
-              executeQuery(target.starterSql);
+              executeQuery(target.starterSql, activeTrackId);
             }
           }
-        } else if (boot.challenges.length > 0) {
-          const first = boot.challenges[0];
-          setActiveChallengeId(first.id);
-          skipNextAutoRunRef.current = true;
-          setSql(first.starterSql);
-          if (isSafeAutoRunSql(first.starterSql)) {
-            executeQuery(first.starterSql);
-          }
         }
-      } catch (err: any) {
-        setLoadError(err?.message || 'Could not connect to the MySQL practice server.');
-      } finally {
-        setLoading(false);
-      }
-    }
-    init();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setLoadError(err?.message || `Could not connect to ${trackLabel} sandbox.`);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-  // Sync browser Back / Forward buttons cleanly
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTrackId]);
+
+  // Debounced live execution in SQL workbench
+  useEffect(() => {
+    if (view !== 'workbench' || loading || !liveEnabled) return;
+    if (skipNextAutoRunRef.current) {
+      skipNextAutoRunRef.current = false;
+      return;
+    }
+    if (isMutatingSql(sql)) {
+      setLiveError(null);
+      setStatusNotice('This query changes data or indexes — click Run when you are ready to apply it.');
+      return;
+    }
+    if (!isSafeAutoRunSql(sql)) {
+      setStatusNotice(null);
+      return;
+    }
+    const timer = window.setTimeout(() => executeQuery(sql), 300);
+    return () => window.clearTimeout(timer);
+  }, [sql, liveEnabled, loading, view, executeQuery]);
+
+  // Back/Forward history sync
   useEffect(() => {
     const onPopState = () => {
       const r = parseRoute(window.location.pathname);
       if (r.view === 'home') setView('home');
-      else if (r.view === 'mysql-intro') setView('mysql-intro');
-      else if (r.view === 'mysql-playground') {
+      else if (r.view === 'mysql-intro') {
+        setActiveTrackId('mysql-8.4');
+        setView('mysql-intro');
+      } else if (r.view === 'postgres-intro') {
+        setActiveTrackId('postgres-17');
+        setView('postgres-intro');
+      } else if (r.view === 'mysql-playground' || r.view === 'postgres-playground') {
+        const t: TrackId = r.view === 'postgres-playground' ? 'postgres-17' : 'mysql-8.4';
+        setActiveTrackId(t);
         setActiveChallengeId(null);
         setVerification(null);
         setDisplayBundle(null);
         setView('workbench');
-        skipNextAutoRunRef.current = true;
-        setSql(PLAYGROUND_SQL);
-        executeQuery(PLAYGROUND_SQL);
-      } else if (r.view === 'mysql-lesson') {
-        const target = challenges.find((c) => c.id === r.lessonId);
-        if (target) {
-          setActiveChallengeId(target.id);
-          setVerification(null);
-          setDisplayBundle(null);
-          skipNextAutoRunRef.current = true;
-          setSql(target.starterSql);
-          if (isSafeAutoRunSql(target.starterSql)) executeQuery(target.starterSql);
-        }
+      } else if (r.view === 'mysql-lesson' || r.view === 'postgres-lesson') {
+        const t: TrackId = r.view === 'postgres-lesson' ? 'postgres-17' : 'mysql-8.4';
+        setActiveTrackId(t);
+        setActiveChallengeId(r.lessonId);
+        setVerification(null);
+        setDisplayBundle(null);
         setView('workbench');
       } else if (r.view === 'git-intro') setView('git-intro');
       else if (r.view === 'git-sandbox') {
@@ -306,37 +398,18 @@ export default function App() {
       } else if (r.view === 'git-lesson') {
         setActiveGitLessonId(r.lessonId);
         setView('git-workbench');
+      } else if (r.view === 'terminal-intro') setView('terminal-intro');
+      else if (r.view === 'terminal-sandbox') {
+        setActiveTerminalLessonId(null);
+        setView('terminal-workbench');
+      } else if (r.view === 'terminal-lesson') {
+        setActiveTerminalLessonId(r.lessonId);
+        setView('terminal-workbench');
       }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [challenges, executeQuery]);
-
-  // Debounced live execution as user types — only runs when workbench is active & query is read-only!
-  useEffect(() => {
-    if (view !== 'workbench' || loading || !liveEnabled) return;
-    if (skipNextAutoRunRef.current) {
-      skipNextAutoRunRef.current = false;
-      return;
-    }
-
-    if (isMutatingSql(sql)) {
-      setLiveError(null);
-      setStatusNotice('This query changes data or indexes — click Run when you are ready to apply it.');
-      return;
-    }
-
-    if (!isSafeAutoRunSql(sql)) {
-      setStatusNotice(null);
-      return;
-    }
-
-    const timer = window.setTimeout(() => {
-      executeQuery(sql);
-    }, 300);
-
-    return () => window.clearTimeout(timer);
-  }, [sql, liveEnabled, loading, view, executeQuery]);
+  }, []);
 
   const challengeIndex = challenges.findIndex((c) => c.id === activeChallengeId);
   const activeChallenge = challengeIndex >= 0 ? challenges[challengeIndex] : null;
@@ -378,16 +451,16 @@ export default function App() {
         setRunning(false);
       }
     }
-  }, [activeChallenge, sql, executeQuery, refreshSchema]);
+  }, [activeChallenge, activeTrackId, sql, executeQuery, refreshSchema, setSolvedIds]);
 
   const loadSqlAndRunImmediately = useCallback(
-    (nextSql: string) => {
+    (nextSql: string, trackOverride?: TrackId) => {
       skipNextAutoRunRef.current = true;
       setSql(nextSql);
       setLiveError(null);
       setStatusNotice(null);
       if (isSafeAutoRunSql(nextSql)) {
-        executeQuery(nextSql);
+        executeQuery(nextSql, trackOverride);
       } else if (isMutatingSql(nextSql)) {
         setStatusNotice('Click Run to execute this change.');
       }
@@ -400,7 +473,10 @@ export default function App() {
     setVerification(null);
     setDisplayBundle(null);
     loadSqlAndRunImmediately(ch.starterSql);
-    navigate({ view: 'mysql-lesson', lessonId: ch.id });
+    navigate({
+      view: activeTrackId === 'postgres-17' ? 'postgres-lesson' : 'mysql-lesson',
+      lessonId: ch.id,
+    });
   };
 
   const handleSelectChallengeById = (id: string) => {
@@ -435,11 +511,8 @@ export default function App() {
       setSchema(res.schema);
       setVerification(null);
       setLiveError(null);
-      if (isSafeAutoRunSql(sql)) {
-        executeQuery(sql);
-      } else {
-        setDisplayBundle(null);
-      }
+      if (isSafeAutoRunSql(sql)) executeQuery(sql);
+      else setDisplayBundle(null);
     } finally {
       setResetting(false);
     }
@@ -447,23 +520,30 @@ export default function App() {
 
   const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
 
-  const handleOpenLessonFromIntro = (challengeId: string) => {
-    const found = challenges.find((c) => c.id === challengeId);
-    if (found) {
-      setActiveChallengeId(found.id);
-      setVerification(null);
-      setDisplayBundle(null);
-      loadSqlAndRunImmediately(found.starterSql);
+  const openSqlLesson = (track: TrackId, challengeId: string) => {
+    setActiveTrackId(track);
+    if (loadedTrackRef.current === track) {
+      const found = challenges.find((c) => c.id === challengeId);
+      if (found) {
+        setActiveChallengeId(found.id);
+        setVerification(null);
+        setDisplayBundle(null);
+        loadSqlAndRunImmediately(found.starterSql, track);
+      }
+    } else {
+      setActiveChallengeId(challengeId);
     }
-    navigate({ view: 'mysql-lesson', lessonId: challengeId });
+    navigate({ view: track === 'postgres-17' ? 'postgres-lesson' : 'mysql-lesson', lessonId: challengeId });
   };
 
-  const handleOpenPlaygroundFromIntro = () => {
+  const openSqlPlayground = (track: TrackId) => {
+    setActiveTrackId(track);
     setActiveChallengeId(null);
     setVerification(null);
     setDisplayBundle(null);
-    loadSqlAndRunImmediately(PLAYGROUND_SQL);
-    navigate({ view: 'mysql-playground' });
+    const pgSql = track === 'postgres-17' ? PG_PLAYGROUND_SQL : MYSQL_PLAYGROUND_SQL;
+    if (loadedTrackRef.current === track) loadSqlAndRunImmediately(pgSql, track);
+    navigate({ view: track === 'postgres-17' ? 'postgres-playground' : 'mysql-playground' });
   };
 
   if (view === 'home') {
@@ -471,19 +551,19 @@ export default function App() {
       <HomePage
         theme={theme}
         onToggleTheme={toggleTheme}
-        solvedCount={solvedIds.size}
+        solvedCount={mysqlSolvedIds.size}
+        postgresSolvedCount={pgSolvedIds.size}
         gitSolvedCount={gitSolvedIds.size}
+        terminalSolvedCount={terminalSolvedIds.size}
         onSelectTrack={(trackId) => {
-          if (trackId === 'mysql-8.4') {
-            navigate({ view: 'mysql-intro' });
-          } else if (trackId === 'git') {
-            navigate({ view: 'git-intro' });
-          }
+          if (trackId === 'mysql-8.4') navigate({ view: 'mysql-intro' });
+          else if (trackId === 'postgres-17') navigate({ view: 'postgres-intro' });
+          else if (trackId === 'git') navigate({ view: 'git-intro' });
+          else if (trackId === 'terminal') navigate({ view: 'terminal-intro' });
         }}
         onStartMysqlDirect={() => {
-          const id = activeChallengeId || challenges[0]?.id;
-          if (id) handleOpenLessonFromIntro(id);
-          else navigate({ view: 'mysql-intro' });
+          const id = mysqlSolvedIds.size > 0 && activeChallengeId ? activeChallengeId : 'basics-select-all';
+          openSqlLesson('mysql-8.4', id);
         }}
       />
     );
@@ -525,16 +605,74 @@ export default function App() {
     );
   }
 
-  if (view === 'mysql-intro') {
+  if (view === 'terminal-intro') {
+    return (
+      <TerminalIntroPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        solvedIds={terminalSolvedIds}
+        onBackHome={() => navigate({ view: 'home' })}
+        onStartLesson={(lessonId) => navigate({ view: 'terminal-lesson', lessonId })}
+        onOpenSandbox={() => navigate({ view: 'terminal-sandbox' })}
+      />
+    );
+  }
+
+  if (view === 'terminal-workbench') {
+    return (
+      <TerminalWorkbench
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        initialLessonId={activeTerminalLessonId}
+        solvedIds={terminalSolvedIds}
+        onMarkSolved={(id) =>
+          setTerminalSolvedIds((prev) => {
+            const next = new Set(prev);
+            next.add(id);
+            return next;
+          })
+        }
+        onLessonChange={(id) =>
+          id ? navigate({ view: 'terminal-lesson', lessonId: id }) : navigate({ view: 'terminal-sandbox' })
+        }
+        onGoHome={() => navigate({ view: 'home' })}
+        onOpenIntro={() => navigate({ view: 'terminal-intro' })}
+      />
+    );
+  }
+
+  if (view === 'mysql-intro' || view === 'postgres-intro') {
+    const isPg = view === 'postgres-intro';
+    if (loading || loadedTrackRef.current !== (isPg ? 'postgres-17' : 'mysql-8.4')) {
+      return (
+        <div className="h-screen bg-surface-0 flex items-center justify-center text-ink-2 gap-3">
+          <Loader2 className="w-5 h-5 text-accent animate-spin" />
+          <span className="text-sm">Loading {isPg ? 'PostgreSQL 17' : 'MySQL 8.4'} lessons…</span>
+        </div>
+      );
+    }
+    if (isPg) {
+      return (
+        <PostgresIntroPage
+          theme={theme}
+          onToggleTheme={toggleTheme}
+          challenges={challenges}
+          solvedIds={pgSolvedIds}
+          onBackHome={() => navigate({ view: 'home' })}
+          onStartLesson={(id) => openSqlLesson('postgres-17', id)}
+          onOpenPlayground={() => openSqlPlayground('postgres-17')}
+        />
+      );
+    }
     return (
       <MySqlIntroPage
         theme={theme}
         onToggleTheme={toggleTheme}
         challenges={challenges}
-        solvedIds={solvedIds}
+        solvedIds={mysqlSolvedIds}
         onBackHome={() => navigate({ view: 'home' })}
-        onStartLesson={handleOpenLessonFromIntro}
-        onOpenPlayground={handleOpenPlaygroundFromIntro}
+        onStartLesson={(id) => openSqlLesson('mysql-8.4', id)}
+        onOpenPlayground={() => openSqlPlayground('mysql-8.4')}
       />
     );
   }
@@ -543,7 +681,7 @@ export default function App() {
     return (
       <div className="h-screen bg-surface-0 flex items-center justify-center text-ink-2 gap-3">
         <Loader2 className="w-5 h-5 text-accent animate-spin" />
-        <span className="text-sm">Getting your practice database ready…</span>
+        <span className="text-sm">Getting your {trackLabel} sandbox ready…</span>
       </div>
     );
   }
@@ -568,37 +706,39 @@ export default function App() {
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-surface-0 text-ink-1">
       <Header
-        currentTitle={activeChallenge?.title || 'Free Playground'}
+        currentTitle={activeChallenge?.title || `Free ${trackLabel} Playground`}
         currentIndex={challengeIndex}
         totalChallenges={challenges.length}
         solvedCount={solvedIds.size}
         resetting={resetting}
         theme={theme}
+        trackLabel={trackLabel}
         onToggleTheme={toggleTheme}
         onGoHome={() => navigate({ view: 'home' })}
-        onOpenIntro={() => navigate({ view: 'mysql-intro' })}
+        onOpenIntro={() =>
+          navigate({ view: activeTrackId === 'postgres-17' ? 'postgres-intro' : 'mysql-intro' })
+        }
         onOpenLessons={() => setLessonsOpen(true)}
         onOpenSchema={() => setTablesOpen(true)}
         onOpenInternals={() => {
           setActiveCommand(null);
           setInternalsOpen(true);
         }}
-        onSelectPlayground={handleOpenPlaygroundFromIntro}
+        onSelectPlayground={() => openSqlPlayground(activeTrackId)}
         onResetSandbox={handleResetSandbox}
       />
 
-      {/* Spacious Two-Column Layout */}
       <main className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden">
-        {/* Left: Calm Lesson Guide + Inline Table Preview */}
         <div className="lg:w-[45%] lg:min-w-[400px] lg:max-w-[640px] h-[40%] lg:h-full min-h-0 shrink-0">
           <LessonGuide
             challenge={activeChallenge}
             challengeIndex={challengeIndex}
             totalChallenges={challenges.length}
             commands={commands}
+            trackId={activeTrackId}
             verification={verification}
             solved={activeChallenge ? solvedIds.has(activeChallenge.id) : false}
-            onApplySql={loadSqlAndRunImmediately}
+            onApplySql={(s) => loadSqlAndRunImmediately(s)}
             onPreviewTable={handlePreviewTable}
             onOpenCommand={handleOpenCommand}
             onPrev={handlePrev}
@@ -607,7 +747,6 @@ export default function App() {
           />
         </div>
 
-        {/* Right: Generous SQL Editor + Live Auto-Updating Output */}
         <section className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
           <div className="h-[46%] shrink-0 flex flex-col border-b border-surface-3 min-h-[190px]">
             <div className="h-12 shrink-0 px-5 bg-surface-1 border-b border-surface-3 flex items-center justify-between gap-3">
@@ -664,12 +803,13 @@ export default function App() {
 
             <div className="flex-1 min-h-0">
               <SqlEditor
-                value={sql}
+                value={sql || defaultPlaygroundSql}
                 onChange={setSql}
                 onRun={() => executeQuery(sql)}
                 onVerify={activeChallenge ? handleVerify : undefined}
                 schema={schema}
                 theme={theme}
+                dialect={activeTrackId === 'postgres-17' ? 'postgres' : 'mysql'}
               />
             </div>
           </div>
@@ -707,7 +847,7 @@ export default function App() {
         allCommands={commands}
         activeLayers={activeLayers}
         onSelectCommand={setActiveCommand}
-        onTryExample={loadSqlAndRunImmediately}
+        onTryExample={(exampleSql) => loadSqlAndRunImmediately(exampleSql)}
         onSelectChallengeById={handleSelectChallengeById}
       />
     </div>

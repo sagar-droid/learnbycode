@@ -16,6 +16,12 @@ import {
 import { ThemeMode } from './SqlEditor';
 import { SyntaxBlockCard } from './SyntaxBlockCard';
 import {
+  ComparisonCallout,
+  LessonBackgroundBlock,
+  SyntaxBreakdownList,
+  WhenAndWhyBlock,
+} from './LessonContextCard';
+import {
   GitState,
   createBaseRepo,
   getCurrentBranchName,
@@ -36,23 +42,30 @@ interface GitWorkbenchProps {
 }
 
 function renderRichText(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
   return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
         <strong key={i} className="font-semibold text-ink-1">
-          {part.slice(2, -2)}
+          {renderRichText(part.slice(2, -2))}
         </strong>
       );
     }
-    if (part.startsWith('`') && part.endsWith('`')) {
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded-md bg-surface-2 border border-surface-3 font-mono text-[12.5px] text-ink-2"
+          className="px-1.5 py-0.5 rounded-md bg-surface-2 border border-surface-3 font-mono text-[12.5px] text-ink-2 whitespace-nowrap"
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={i} className="italic text-ink-1">
+          {part.slice(1, -1)}
+        </em>
       );
     }
     return <React.Fragment key={i}>{part}</React.Fragment>;
@@ -243,6 +256,10 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   </p>
                 </div>
 
+                {activeLesson.context?.background && (
+                  <LessonBackgroundBlock background={activeLesson.context.background} />
+                )}
+
                 {checkStatus?.passed && (
                   <div className="rounded-2xl border border-accent/35 bg-accent-muted/70 p-4 space-y-2.5">
                     <div className="flex items-center gap-2 text-sm font-semibold text-ink-1">
@@ -268,6 +285,14 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   <SyntaxBlockCard key={i} block={block} />
                 ))}
 
+                {activeLesson.context?.syntaxBreakdown && activeLesson.context.syntaxBreakdown.length > 0 && (
+                  <SyntaxBreakdownList items={activeLesson.context.syntaxBreakdown} />
+                )}
+
+                {activeLesson.context?.compareNote && (
+                  <ComparisonCallout note={activeLesson.context.compareNote} />
+                )}
+
                 {/* Clickable Quick Commands to watch animations effortlessly! */}
                 <div className="space-y-2">
                   <div className="text-xs text-ink-4">
@@ -285,6 +310,13 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {activeLesson.context && (
+                  <WhenAndWhyBlock
+                    whenToUse={activeLesson.context.whenToUse}
+                    whyThisWay={activeLesson.context.whyThisWay}
+                  />
+                )}
 
                 {!checkStatus?.passed && activeLesson.hints.length > 0 && (
                   <div className="space-y-2 pt-1">

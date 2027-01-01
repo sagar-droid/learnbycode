@@ -92,6 +92,16 @@ body,
   background: rgb(var(--ink-4));
 }
 
+/* Keep operators like ->>, ->, <=, >=, !=, <> as exact typed characters for beginners */
+code,
+pre,
+.font-mono,
+.cm-editor,
+.cm-editor .cm-content {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
 .cm-editor {
   height: 100%;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace !important;

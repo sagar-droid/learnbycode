@@ -19,6 +19,7 @@ interface HeaderProps {
   solvedCount: number;
   resetting: boolean;
   theme: ThemeMode;
+  trackLabel?: string;
   onToggleTheme: () => void;
   onGoHome: () => void;
   onOpenIntro: () => void;
@@ -36,6 +37,7 @@ export const Header: React.FC<HeaderProps> = ({
   solvedCount,
   resetting,
   theme,
+  trackLabel = 'MySQL 8.4',
   onToggleTheme,
   onGoHome,
   onOpenIntro,
@@ -68,9 +70,9 @@ export const Header: React.FC<HeaderProps> = ({
         <button
           onClick={onOpenIntro}
           className="text-xs text-ink-3 hover:text-ink-1 hidden sm:inline whitespace-nowrap transition"
-          title="About SQL & MySQL"
+          title={`About ${trackLabel}`}
         >
-          MySQL 8.4
+          {trackLabel}
         </button>
       </div>
 
@@ -148,7 +150,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full text-left px-3 py-2 rounded-lg hover:bg-surface-2 text-xs text-ink-2 flex items-center gap-2.5 transition"
                 >
                   <Database className="w-3.5 h-3.5 text-ink-3" />
-                  SQL &amp; MySQL Intro
+                  {trackLabel} Intro
                 </button>
                 <button
                   onClick={() => {

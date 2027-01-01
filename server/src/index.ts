@@ -5,6 +5,7 @@ import fs from 'fs';
 import { config } from './config';
 import { getTrack, listAllTracksSummary, registerTrack } from './core/registry';
 import { createMySqlTrack } from './tracks/mysql';
+import { createPostgresTrack } from './tracks/postgres';
 
 const app = express();
 app.use(cors());
@@ -12,7 +13,9 @@ app.use(express.json({ limit: '2mb' }));
 
 // Register tracks
 const mysqlTrack = createMySqlTrack();
+const postgresTrack = createPostgresTrack();
 registerTrack(mysqlTrack);
+registerTrack(postgresTrack);
 
 // Helper to resolve sessionId cleanly from header or body/query
 function resolveSessionId(req: express.Request): string {
@@ -62,6 +65,7 @@ app.get('/api/tracks/:trackId/bootstrap', async (req, res) => {
         starterSql: c.starterSql,
         buggySql: c.buggySql,
         syntaxBlocks: c.syntaxBlocks,
+        context: c.context,
         solutionSql: c.solutionSql,
         hints: c.hints,
         whyItWorks: c.whyItWorks,
@@ -181,8 +185,15 @@ async function start() {
     console.error('[MySQL] Failed to initialize template database. Is MySQL 8.4 running?', err);
   }
 
+  try {
+    await postgresTrack.engine.initTemplate();
+    console.log(`[Postgres] Template database "${config.postgres.templateDb}" is ready.`);
+  } catch (err) {
+    console.error('[Postgres] Failed to initialize template database. Is PostgreSQL 17 running?', err);
+  }
+
   app.listen(config.port, () => {
-    console.log(`LearnByCode SQL API listening on http://localhost:${config.port}`);
+    console.log(`LearnByCode API listening on http://localhost:${config.port}`);
   });
 }
 

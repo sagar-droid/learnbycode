@@ -15,12 +15,19 @@ import {
 import { Challenge, CommandReference, SyntaxBlock, VerificationResult } from '../types';
 import { InlineTablePreview } from './InlineTablePreview';
 import { SyntaxBlockCard } from './SyntaxBlockCard';
+import {
+  ComparisonCallout,
+  LessonBackgroundBlock,
+  SyntaxBreakdownList,
+  WhenAndWhyBlock,
+} from './LessonContextCard';
 
 interface LessonGuideProps {
   challenge: Challenge | null;
   challengeIndex: number;
   totalChallenges: number;
   commands: CommandReference[];
+  trackId?: string;
   verification: VerificationResult | null;
   solved: boolean;
   onApplySql: (sql: string) => void;
@@ -32,23 +39,30 @@ interface LessonGuideProps {
 }
 
 function renderRichText(text: string): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g);
   return parts.map((part, i) => {
-    if (part.startsWith('**') && part.endsWith('**')) {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
         <strong key={i} className="font-semibold text-ink-1">
-          {part.slice(2, -2)}
+          {renderRichText(part.slice(2, -2))}
         </strong>
       );
     }
-    if (part.startsWith('`') && part.endsWith('`')) {
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       return (
         <code
           key={i}
-          className="px-1.5 py-0.5 rounded-md bg-surface-2 border border-surface-3 font-mono text-[13px] text-ink-2"
+          className="px-1.5 py-0.5 rounded-md bg-surface-2 border border-surface-3 font-mono text-[13px] text-ink-2 whitespace-nowrap"
         >
           {part.slice(1, -1)}
         </code>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={i} className="italic text-ink-1">
+          {part.slice(1, -1)}
+        </em>
       );
     }
     return <React.Fragment key={i}>{part}</React.Fragment>;
@@ -60,6 +74,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
   challengeIndex,
   totalChallenges,
   commands,
+  trackId = 'mysql-8.4',
   verification,
   solved,
   onApplySql,
@@ -183,6 +198,11 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
           </p>
         </div>
 
+        {/* Plain-English concept intro before syntax */}
+        {challenge.context?.background && (
+          <LessonBackgroundBlock background={challenge.context.background} />
+        )}
+
         {/* Verification feedback (appears only after checking) */}
         {verification && (
           <div
@@ -244,6 +264,16 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
           </div>
         )}
 
+        {/* Token-by-token syntax breakdown */}
+        {challenge.context?.syntaxBreakdown && challenge.context.syntaxBreakdown.length > 0 && (
+          <SyntaxBreakdownList items={challenge.context.syntaxBreakdown} />
+        )}
+
+        {/* Coming from MySQL / cross-engine mental model note */}
+        {challenge.context?.compareNote && (
+          <ComparisonCallout note={challenge.context.compareNote} />
+        )}
+
         {/* Optional Buggy Query card for Break & Fix lessons */}
         {challenge.buggySql && (
           <div className="rounded-xl border border-danger-border bg-danger-bg p-4 space-y-2.5">
@@ -267,7 +297,15 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
 
         {/* Inline live table preview (SQLBolt style) */}
         {challenge.tablesInvolved.length > 0 && (
-          <InlineTablePreview tables={challenge.tablesInvolved} />
+          <InlineTablePreview tables={challenge.tablesInvolved} trackId={trackId} />
+        )}
+
+        {/* When to use this & Why it works this way */}
+        {challenge.context && (
+          <WhenAndWhyBlock
+            whenToUse={challenge.context.whenToUse}
+            whyThisWay={challenge.context.whyThisWay}
+          />
         )}
 
         {/* Quiet expandable "Why does this matter?" note */}

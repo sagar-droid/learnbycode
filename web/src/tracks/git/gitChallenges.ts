@@ -1,4 +1,4 @@
-import { SyntaxBlock } from '../../types';
+import { LessonContext, SyntaxBlock } from '../../types';
 import {
   GitState,
   createBaseRepo,
@@ -16,6 +16,7 @@ export interface GitLesson {
   summary: string;
   prompt: string;
   syntaxBlocks: SyntaxBlock[];
+  context?: LessonContext;
   quickCommands: string[];
   hints: string[];
   whyItWorks: string;
@@ -40,6 +41,28 @@ export const gitLessons: GitLesson[] = [
         code: `git add .\ngit commit -m "short message"`,
       },
     ],
+    context: {
+      background:
+        'Git tracks your project across three zones: the **Working Tree** (files you edit), the **Staging Area** (changes queued for the next save), and the **Repository** (permanent history). Splitting save into two steps stops half-finished edits or stray debug files from leaking into your history.',
+      syntaxBreakdown: [
+        { token: 'git add', meaning: 'Moves edits from your Working Tree into the Staging Area.' },
+        { token: '.', meaning: 'Targets every changed file in the current folder (or pass a filename like index.html).' },
+        { token: 'git commit', meaning: 'Saves everything currently in the Staging Area as a permanent snapshot.' },
+        { token: '-m "msg"', meaning: 'Attaches a short commit message inline instead of opening a text editor.' },
+      ],
+      whenToUse: [
+        'Whenever you finish a small, logical piece of work worth saving as a checkpoint.',
+        'Stage individual files when you edited multiple unrelated things at once.',
+        'Avoid `git add .` blindly if you have debug logs, secrets, or unfinished experiments sitting in your folder.',
+      ],
+      whyThisWay:
+        'Every commit stores an immutable snapshot of the staged files along with the author, message, and parent commit hash — all fingerprinted by a unique SHA-1 hash. Because the **Staging Index** sits between your editor and history, you stay in full control of what enters each snapshot.',
+      compareNote: {
+        label: 'git add . vs git add <file>',
+        code: 'git add index.html   # stage just one file\ngit add .            # stage all changes here',
+        text: 'Use `git add .` when every edit belongs together. Pass explicit filenames when you want to split unrelated changes into separate, clearer commits.',
+      },
+    },
     quickCommands: ['git status', 'git add .', 'git commit -m "Update title"'],
     hints: [
       'First run `git add .` to move `index.html` into the Staging Area.',
@@ -81,6 +104,26 @@ export const gitLessons: GitLesson[] = [
         code: `git branch branch_name`,
       },
     ],
+    context: {
+      background:
+        'A Git branch is **not** a copied folder of your project — it is just a named bookmark pointing to a single commit. Creating a branch gives you a separate label you can grow forward without disturbing `main` or teammates working on other features.',
+      syntaxBreakdown: [
+        { token: 'git branch', meaning: 'Manages branch pointers; with no arguments, it lists all local branches.' },
+        { token: 'feature', meaning: 'The name of the new branch pointer created at your current commit.' },
+      ],
+      whenToUse: [
+        'When you want to bookmark the current commit as the starting point for a new feature or experiment.',
+        'Notice this command creates the branch **without** switching you onto it — use `checkout -b` or `switch -c` to move right away.',
+        'Avoid creating dozens of vague branches you forget to clean up after merging.',
+      ],
+      whyThisWay:
+        'Internally, each branch is just a tiny file inside `.git/refs/heads/` storing a single 40-character commit hash. Because Git never duplicates your source files, creating a branch takes milliseconds even in massive repositories.',
+      compareNote: {
+        label: 'git branch vs git checkout -b',
+        code: 'git branch feature       # create only (stay on main)\ngit checkout -b feature  # create AND switch HEAD to it',
+        text: '`git branch` leaves `HEAD` where it is. If you start committing right after, your new commits will still land on `main` unless you switch first.',
+      },
+    },
     quickCommands: ['git branch feature', 'git branch'],
     hints: ['Type `git branch feature` (or click the quick chip below).'],
     whyItWorks:
@@ -107,6 +150,27 @@ export const gitLessons: GitLesson[] = [
         code: `git checkout -b feature\n# or modern Git:\ngit switch -c feature`,
       },
     ],
+    context: {
+      background:
+        'Creating a branch alone does not move you onto it — the special `HEAD` pointer decides which branch receives your next commit. Creating and switching to `feature` in one step protects `main` from receiving unfinished work.',
+      syntaxBreakdown: [
+        { token: 'git checkout', meaning: 'Classic command for switching branches (or restoring files).' },
+        { token: '-b', meaning: 'Creates a brand-new branch at your current commit before switching `HEAD` to it.' },
+        { token: 'git switch -c', meaning: 'Modern, clearer equivalent — `switch` only handles branches, and `-c` means create.' },
+      ],
+      whenToUse: [
+        'At the start of every new feature, bugfix, or risky experiment so `main` stays clean and working.',
+        'Even after you already edited files — uncommitted edits travel with you onto the new branch.',
+        'Avoid committing work-in-progress straight onto `main` when working with a team.',
+      ],
+      whyThisWay:
+        '`HEAD` is a pointer that normally references a **branch name** (not a raw commit hash). When you commit, Git writes the new commit pointing back to the old tip and slides only the branch `HEAD` is attached to forward — leaving `main` completely untouched.',
+      compareNote: {
+        label: 'checkout -b vs switch -c',
+        code: 'git checkout -b feature   # works in every Git version\ngit switch -c feature     # Git 2.23+ (branches only)',
+        text: 'Both do the exact same thing here. `git switch` was added later because `git checkout` did too many unrelated jobs (switching branches and discarding file edits).',
+      },
+    },
     quickCommands: [
       'git checkout -b feature',
       'git add .',
@@ -152,6 +216,26 @@ export const gitLessons: GitLesson[] = [
         code: `git merge branch_name`,
       },
     ],
+    context: {
+      background:
+        'Merging brings another branch\'s commits into the branch you currently have checked out (`main`). When `main` has not moved since `feature` branched off, there is nothing to combine — Git simply slides the `main` pointer straight ahead to match `feature`.',
+      syntaxBreakdown: [
+        { token: 'git merge', meaning: 'Integrates another branch into whichever branch `HEAD` is currently on.' },
+        { token: 'feature', meaning: 'The source branch whose commits you want to bring into `main`.' },
+      ],
+      whenToUse: [
+        'When merging short-lived branches where `main` has not received other commits yet.',
+        'When you prefer a straight, easy-to-scan commit history with no extra merge commits.',
+        'Avoid fast-forwarding if your team uses `--no-ff` to keep feature branch boundaries visible in the log.',
+      ],
+      whyThisWay:
+        'Git stores history as a directed acyclic graph (DAG) of commits. Because `main`\'s current commit is a direct ancestor of `feature`, moving the `main` ref forward includes every new commit cleanly with zero wasted merge node.',
+      compareNote: {
+        label: 'Fast-forward vs 3-way merge',
+        code: 'Fast-forward: main just moves ahead (0 new commits)\n3-way merge:  creates a 2-parent merge commit',
+        text: 'You run the exact same `git merge feature` command for both — Git automatically picks fast-forward when `main` has not diverged.',
+      },
+    },
     quickCommands: ['git merge feature'],
     hints: ['Make sure you stay on `main` and run `git merge feature`.'],
     whyItWorks:
@@ -192,6 +276,27 @@ export const gitLessons: GitLesson[] = [
         code: `git merge feature`,
       },
     ],
+    context: {
+      background:
+        'When both `main` and `feature` have new commits since they split, Git cannot slide either pointer forward without dropping the other side\'s work. A **3-way merge** compares both branch tips against their shared ancestor and creates a brand-new commit uniting both timelines.',
+      syntaxBreakdown: [
+        { token: 'git merge', meaning: 'Combines the target branch into your currently checked-out branch (`HEAD`).' },
+        { token: 'feature', meaning: 'The diverged branch to fold into `main`.' },
+        { token: '3-way', meaning: 'Uses three snapshots: the common ancestor, `main`\'s tip, and `feature`\'s tip.' },
+      ],
+      whenToUse: [
+        'Integrating two branches that progressed in parallel — especially shared branches you must not rewrite.',
+        'When preserving the exact historical timeline of when work branched and rejoined matters.',
+        'Double-check which branch is checked out first: run `git merge feature` *from* `main`, not the reverse.',
+      ],
+      whyThisWay:
+        'Because commits are immutable, Git never rewrites either diverged line during a merge. Instead, it writes one new merge commit with **two parent hashes** (one pointing to old `main`, one to `feature`), keeping both paths intact in the DAG.',
+      compareNote: {
+        label: 'merge vs rebase',
+        code: 'git merge feature   # keeps both lines, adds merge commit\ngit rebase main     # replays commits for a straight line',
+        text: 'Merge is always safe on shared branches because no commit hashes change. Rebase produces a cleaner linear graph but rewrites commit hashes.',
+      },
+    },
     quickCommands: ['git merge feature'],
     hints: ['Run `git merge feature` while HEAD is on `main`.'],
     whyItWorks:
@@ -235,6 +340,27 @@ export const gitLessons: GitLesson[] = [
         code: `git merge --no-ff feature`,
       },
     ],
+    context: {
+      background:
+        'A normal fast-forward merge erases the visual shape of a feature branch by flattening its commits straight onto `main`. Adding `--no-ff` tells Git to **always create a merge commit** so every feature stays grouped together as one clear chapter in history.',
+      syntaxBreakdown: [
+        { token: 'git merge', meaning: 'Integrates `feature` into your current branch (`main`).' },
+        { token: '--no-ff', meaning: 'Short for "no fast-forward" — forces a 2-parent merge commit even when linear.' },
+        { token: 'feature', meaning: 'The branch being merged into `main`.' },
+      ],
+      whenToUse: [
+        'On team repositories where each pull request should appear as a single clear merge point in `main`.',
+        'When you want the option to undo an entire multi-commit feature in one clean revert later.',
+        'Skip it for tiny solo commits where extra merge bubbles just add visual clutter.',
+      ],
+      whyThisWay:
+        'The merge commit has two parents: the previous `main` commit (first parent) and the tip of `feature` (second parent). That graph structure lets tools like `git log --first-parent` display a high-level summary of merged features while keeping every individual commit reachable.',
+      compareNote: {
+        label: 'git merge vs git merge --no-ff',
+        code: 'git merge feature          # fast-forwards if possible\ngit merge --no-ff feature  # always creates a merge commit',
+        text: 'Both produce the exact same final files in your working tree — `--no-ff` only changes the commit graph shape so the feature stays visibly grouped.',
+      },
+    },
     quickCommands: ['git merge --no-ff feature'],
     hints: ['Include the `--no-ff` flag: `git merge --no-ff feature`.'],
     whyItWorks:
@@ -277,6 +403,26 @@ export const gitLessons: GitLesson[] = [
         code: `git rebase target_branch`,
       },
     ],
+    context: {
+      background:
+        'While you built `feature`, `main` moved ahead with a hotfix. **Rebasing** picks up your feature commits, moves your branch\'s starting point to the newest commit on `main`, and replays your commits on top — creating a clean, straight timeline as if you had branched off `main` just now.',
+      syntaxBreakdown: [
+        { token: 'git rebase', meaning: 'Replays the current branch\'s unique commits onto a new base commit.' },
+        { token: 'main', meaning: 'The target branch whose latest commit becomes the new parent base for `feature`.' },
+      ],
+      whenToUse: [
+        'To catch your own local feature branch up with the latest `main` before opening a pull request.',
+        'When your team wants a flat, linear history without tangled merge bubbles.',
+        '**Avoid** rebasing a branch others have already pulled — rewriting hashes breaks their copy of history.',
+      ],
+      whyThisWay:
+        'Commits in Git are **immutable**, so Git cannot edit an existing commit\'s parent pointer in place. Instead, it copies each commit\'s diff onto `main` as a brand-new commit object with a **new hash**. The old commits become unreachable (faded as ghosts in the graph) and are eventually garbage-collected.',
+      compareNote: {
+        label: 'rebase vs merge',
+        code: 'git rebase main   # rewrites feature with new hashes\ngit merge main    # keeps old hashes, adds merge commit',
+        text: 'Golden rule: rebase **your own** unshared branches for clean history; merge **shared** branches so nobody\'s commit hashes change underneath them.',
+      },
+    },
     quickCommands: ['git rebase main'],
     hints: ['You are already on `feature`. Run `git rebase main`!'],
     whyItWorks:
@@ -321,6 +467,27 @@ export const gitLessons: GitLesson[] = [
         code: `git rebase main\ngit checkout main\ngit merge feature`,
       },
     ],
+    context: {
+      background:
+        'This three-step pattern is how many teams keep `main` spotless: first rebase `feature` onto `main` to handle any divergence on your private branch, then switch back to `main` and merge — which is now guaranteed to **fast-forward** cleanly in a straight line.',
+      syntaxBreakdown: [
+        { token: 'git rebase main', meaning: 'Replays `feature`\'s commits on top of the latest `main` commit.' },
+        { token: 'git checkout main', meaning: 'Moves `HEAD` back to `main` so the merge updates `main`, not `feature`.' },
+        { token: 'git merge feature', meaning: 'Slides `main` forward straight onto the freshly rebased `feature` tip.' },
+      ],
+      whenToUse: [
+        'When finishing a personal feature branch and your team prefers a strictly linear `main` log.',
+        'When you want to resolve conflicts on your feature branch and re-run tests before `main` moves.',
+        'Avoid if your team requires `--no-ff` merge commits to group every PR together.',
+      ],
+      whyThisWay:
+        'Rebasing only rewrites the commits unique to `feature`, making `main`\'s tip a direct ancestor of `feature` in the DAG. Once that linear chain exists, switching to `main` and running `git merge feature` needs zero merge commit — Git just updates the `main` pointer.',
+      compareNote: {
+        label: 'Rebase + FF vs 3-way merge',
+        code: 'Rebase + FF:   A ─ B ─ M ─ F\'   (straight line)\n3-way merge:   A ─ B ─ M ─── X  (preserves fork)\n                    └─ F ───┘',
+        text: 'Both leave `main` with the exact same code. Rebase + FF prioritizes easy linear reading; 3-way merge preserves the exact branching history.',
+      },
+    },
     quickCommands: ['git rebase main', 'git checkout main', 'git merge feature'],
     hints: [
       'Step 1: `git rebase main`',
@@ -361,6 +528,26 @@ export const gitLessons: GitLesson[] = [
         code: `git cherry-pick commit_hash`,
       },
     ],
+    context: {
+      background:
+        'Sometimes another branch holds **one** urgent commit (like a security patch) surrounded by unfinished work you cannot ship yet. **Cherry-picking** copies just that single commit\'s changes onto your current branch without dragging the rest of the branch along.',
+      syntaxBreakdown: [
+        { token: 'git cherry-pick', meaning: 'Applies the diff of a specific commit as a brand-new commit on `HEAD`.' },
+        { token: 'c7f1a2b', meaning: 'The short commit hash of the single commit you want to copy over.' },
+      ],
+      whenToUse: [
+        'Backporting an urgent bugfix or security patch onto `main` or a release branch.',
+        'Rescuing one working commit out of an otherwise abandoned experiment branch.',
+        'Avoid cherry-picking whole features routinely — duplicate commits with different hashes can confuse later merges.',
+      ],
+      whyThisWay:
+        'Commits cannot be moved between branches in Git\'s immutable DAG. Instead, Git compares `c7f1a2b` against its parent to extract its patch, applies that patch on top of `main`, and writes a brand-new commit with its own hash — leaving the original untouched on `experiment`.',
+      compareNote: {
+        label: 'cherry-pick vs merge',
+        code: 'git cherry-pick c7f1a2b  # copies ONLY one commit\ngit merge experiment     # brings ALL commits on experiment',
+        text: 'Use `merge` to finish a branch normally; reach for `cherry-pick` only when you need to isolate specific commits without merging the whole branch.',
+      },
+    },
     quickCommands: ['git cherry-pick c7f1a2b'],
     hints: ['Check commit `c7f1a2b` on the graph and run `git cherry-pick c7f1a2b`.'],
     whyItWorks:
@@ -402,6 +589,26 @@ export const gitLessons: GitLesson[] = [
         code: `git revert commit_hash`,
       },
     ],
+    context: {
+      background:
+        'When a broken commit has already been pushed to `main`, erasing it from history would break every teammate who already pulled it. `git revert` undoes the damage safely by creating a **new commit** that applies the exact opposite changes — fixing the code while keeping history intact.',
+      syntaxBreakdown: [
+        { token: 'git revert', meaning: 'Creates a new commit that reverses the changes introduced by an earlier commit.' },
+        { token: 'e9b8a7c', meaning: 'The hash of the bad commit whose changes should be canceled out.' },
+      ],
+      whenToUse: [
+        'Anytime you need to undo a commit that has **already been pushed** to a shared branch like `main`.',
+        'When you want a clear audit trail showing both what broke and the explicit commit that reversed it.',
+        'For unpushed local typos you made seconds ago, `git reset` or `commit --amend` is usually cleaner.',
+      ],
+      whyThisWay:
+        'Git treats shared branch history as append-only. Because `git revert` appends a new inverse commit instead of deleting `e9b8a7c` from the DAG, every existing hash stays valid and teammates seamlessly receive the undo on their next `git pull`.',
+      compareNote: {
+        label: 'revert vs reset',
+        code: 'git revert e9b8a7c   # adds undo commit (safe for shared main)\ngit reset HEAD~1     # moves pointer back (local-only!)',
+        text: 'Use `revert` on public/shared branches to stay safe with teammates. Save `reset` for unpushed local commits.',
+      },
+    },
     quickCommands: ['git revert e9b8a7c'],
     hints: ['Run `git revert e9b8a7c`.'],
     whyItWorks:
@@ -446,6 +653,27 @@ export const gitLessons: GitLesson[] = [
         code: `git reset --soft HEAD~1\ngit reset --hard HEAD~1  # careful!`,
       },
     ],
+    context: {
+      background:
+        'If you committed too early on your own local branch, `git reset` rewinds your branch pointer back to an earlier commit. Using `--soft` undoes only the commit wrapper itself, keeping all your file edits safely staged so you can finish or re-commit them cleanly.',
+      syntaxBreakdown: [
+        { token: 'git reset', meaning: 'Moves the current branch pointer (`HEAD`\'s branch) to another commit.' },
+        { token: '--soft', meaning: 'Keeps all file changes from the undone commit in your Staging Area.' },
+        { token: 'HEAD~1', meaning: 'Relative shorthand meaning "1 commit before the current `HEAD`."' },
+      ],
+      whenToUse: [
+        'To un-commit a premature local commit you have **not** pushed yet so you can edit or squash it.',
+        'To split one oversized local commit back into smaller, cleaner commits.',
+        'Avoid resetting pushed shared commits, and avoid `--hard` unless you intentionally want to discard work.',
+      ],
+      whyThisWay:
+        'Git\'s three zones can be rewound independently: `--soft` moves only the **Repository** branch pointer, `--mixed` (the default) also clears the **Staging Area**, and `--hard` overwrites your **Working Tree** too — erasing uncommitted edits.',
+      compareNote: {
+        label: '--soft vs --mixed vs --hard',
+        code: '--soft   # branch moves; changes stay staged\n--mixed  # branch moves; changes stay unstaged\n--hard   # branch moves; changes DELETED',
+        text: 'Start with `--soft` when you are unsure — it is the gentlest mode and keeps all your work ready to inspect or re-commit.',
+      },
+    },
     quickCommands: ['git reset --soft HEAD~1'],
     hints: ['Run `git reset --soft HEAD~1`.'],
     whyItWorks:
@@ -484,6 +712,26 @@ export const gitLessons: GitLesson[] = [
         code: `git stash      # save edits\ngit stash pop  # bring them back`,
       },
     ],
+    context: {
+      background:
+        'Halfway through editing a file when an urgent interruption hits? Your changes are too messy to commit but too valuable to throw away. `git stash` temporarily tucks your uncommitted edits onto a hidden shelf and leaves your working tree clean so you can switch context immediately.',
+      syntaxBreakdown: [
+        { token: 'git stash', meaning: 'Saves tracked uncommitted edits to the top of the stash stack and cleans your working tree.' },
+        { token: 'pop', meaning: 'Reapplies the most recently stashed edits back into your working tree and removes them from the stack.' },
+      ],
+      whenToUse: [
+        'When you need to switch branches or run `git pull` quickly while mid-edit.',
+        'When testing whether a bug already existed before your current uncommitted changes.',
+        'Avoid treating stash as long-term storage — if you are pausing work for days, make a real branch and commit instead.',
+      ],
+      whyThisWay:
+        'Under the hood, Git stores each stash entry as a snapshot referenced by a special stack (`refs/stash`) — completely separate from your branch DAG. That keeps your commit history clean while still letting Git save and restore your exact edits.',
+      compareNote: {
+        label: 'git stash vs WIP commit',
+        code: 'git stash       # quick hidden shelf (great for minutes)\ngit commit -m "WIP"  # visible on a branch (better for days)',
+        text: 'Use `git stash pop` to apply and delete the shelf entry; use `git stash apply` if you want to reapply it while keeping a backup copy on the stack.',
+      },
+    },
     quickCommands: ['git stash', 'git stash pop'],
     hints: [
       'Run `git stash` first to watch `style.css` leave your working tree.',

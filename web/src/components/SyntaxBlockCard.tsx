@@ -78,15 +78,49 @@ const SQL_KEYWORDS = new Set([
   'ROW_NUMBER',
   'DENSE_RANK',
   'RANK',
+  'ILIKE',
+  'FILTER',
+  'STRING_AGG',
+  'GROUP_CONCAT',
+  'EXTRACT',
+  'USING',
+  'GIN',
+  'BTREE',
+  'ARRAY',
+  'ANY',
+  'JSONB',
+  'TEXT',
+  'DATE',
+  'YEAR',
+  'MONTH',
+  'INTERVAL',
+  'CURRENT_DATE',
+  'NOW',
+  'GENERATED',
+  'ALWAYS',
+  'IDENTITY',
+  'RETURNING',
+  'CONFLICT',
+  'DO',
+  'NOTHING',
+  'LATERAL',
+  'MATERIALIZED',
 ]);
 
 function highlightLine(line: string): React.ReactNode[] {
-  // Split preserving whitespace and punctuation cleanly
-  const tokens = line.split(/(\s+|[,();])/g);
+  // Split preserving whitespace, punctuation, and PostgreSQL operators (->>, ->, @>, ::)
+  const tokens = line.split(/(\s+|[,();]|->>|->|@>|::)/g);
   return tokens.map((tok, i) => {
     if (!tok) return null;
     if (/^\s+$/.test(tok) || /^[,();]$/.test(tok)) {
       return <span key={i} className="text-ink-4">{tok}</span>;
+    }
+    if (tok === '->>' || tok === '->' || tok === '@>' || tok === '::') {
+      return (
+        <span key={i} className="text-accent font-semibold">
+          {tok}
+        </span>
+      );
     }
     if (SQL_KEYWORDS.has(tok.toUpperCase()) && tok === tok.toUpperCase()) {
       return (

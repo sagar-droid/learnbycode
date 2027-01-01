@@ -17,26 +17,14 @@ export function listTracks(): Omit<TrackManifest, 'engine' | 'challenges' | 'com
 }
 
 export function listAllTracksSummary() {
-  return [
-    ...Array.from(registry.values()).map((t) => ({
-      id: t.id,
-      name: t.name,
-      badge: t.badge,
-      status: t.status,
-      description: t.description,
-      datasetName: t.datasetName,
-      challengeCount: t.challenges.length,
-      commandCount: t.commands.length,
-    })),
-    {
-      id: 'postgres-17' as TrackId,
-      name: 'PostgreSQL 17',
-      badge: 'Coming Soon',
-      status: 'coming-soon' as const,
-      description: 'MVCC, JSONB GIN indexes, CTE optimization, lateral joins, and side-by-side MySQL diffs.',
-      datasetName: 'WorkGrid (Planned)',
-      challengeCount: 0,
-      commandCount: 0,
-    },
-  ];
+  return Array.from(registry.values()).map((t) => ({
+    id: t.id,
+    name: t.name,
+    badge: t.badge,
+    status: t.status,
+    description: t.description,
+    datasetName: t.datasetName,
+    challengeCount: t.challenges.length,
+    commandCount: t.commands.length,
+  }));
 }
