@@ -21,6 +21,7 @@ import {
   SyntaxBreakdownList,
   WhenAndWhyBlock,
 } from './LessonContextCard';
+import { PracticeTabs } from './PracticeTabs';
 
 interface LessonGuideProps {
   challenge: Challenge | null;
@@ -30,6 +31,9 @@ interface LessonGuideProps {
   trackId?: string;
   verification: VerificationResult | null;
   solved: boolean;
+  activeDrillId: string | null;
+  drillSolvedIds: Set<string>;
+  onSelectDrill: (drillId: string | null) => void;
   onApplySql: (sql: string) => void;
   onPreviewTable: (tableName: string) => void;
   onOpenCommand: (commandId: string) => void;
@@ -77,6 +81,9 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
   trackId = 'mysql-8.4',
   verification,
   solved,
+  activeDrillId,
+  drillSolvedIds,
+  onSelectDrill,
   onApplySql,
   onPreviewTable,
   onOpenCommand,
@@ -90,7 +97,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
   useEffect(() => {
     setHintsOpen(0);
     setShowSolution(false);
-  }, [challenge?.id]);
+  }, [challenge?.id, activeDrillId]);
 
   // Show custom per-lesson syntax blocks if defined, otherwise build clean cards from related commands
   const syntaxBlocks = useMemo<SyntaxBlock[]>(() => {
@@ -164,6 +171,21 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
   }
 
   const friendlyModule = challenge.module.replace(/^\d+\.\s*/, '');
+  const drills = challenge.practice || [];
+  const activeDrill = activeDrillId
+    ? drills.find((d) => d.id === activeDrillId) || null
+    : null;
+  const activeTitle = activeDrill ? activeDrill.title : challenge.title;
+  const activePrompt = activeDrill ? activeDrill.prompt : challenge.prompt;
+  const activeBuggySql = activeDrill ? activeDrill.buggySql : challenge.buggySql;
+  const activeStarterSql = activeDrill ? activeDrill.starterSql : challenge.starterSql;
+  const activeSolutionSql = activeDrill ? activeDrill.solutionSql : challenge.solutionSql;
+  const activeHints = activeDrill ? [activeDrill.hint] : challenge.hints;
+  const activeSolved = activeDrill ? drillSolvedIds.has(activeDrill.id) : solved;
+  const nextDrillIdx = activeDrill
+    ? drills.findIndex((d) => d.id === activeDrill.id) + 1
+    : 0;
+  const nextDrill = drills[nextDrillIdx] || null;
 
   return (
     <section className="flex flex-col h-full bg-surface-1 border-r border-surface-3 min-h-0">
@@ -177,7 +199,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
             <span className="text-surface-4">•</span>
             <span>{friendlyModule}</span>
           </div>
-          {solved && (
+          {activeSolved && (
             <span className="inline-flex items-center gap-1 text-xs font-medium text-accent-soft">
               <CheckCircle2 className="w-4 h-4 text-accent" />
               Done
@@ -185,16 +207,35 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
           )}
         </div>
 
+        {/* In-lesson progressive practice tabs */}
+        {drills.length > 0 && (
+          <PracticeTabs
+            mainSolved={solved}
+            drills={drills.map((d) => ({
+              id: d.id,
+              label: d.title,
+              difficulty: d.difficulty,
+              solved: drillSolvedIds.has(d.id),
+            }))}
+            activeDrillId={activeDrill?.id || null}
+            onSelect={onSelectDrill}
+          />
+        )}
+
         {/* Title + short goal */}
         <div className="space-y-2.5">
           <div className="text-[11px] font-medium uppercase tracking-wider text-ink-3">
-            {challenge.kind === 'break-and-fix' ? 'Fix a real bug' : 'Your task'}
+            {activeDrill
+              ? `${activeDrill.difficulty} • Extra practice`
+              : challenge.kind === 'break-and-fix'
+              ? 'Fix a real bug'
+              : 'Your task'}
           </div>
           <h1 className="text-[22px] font-semibold tracking-tight text-ink-1 leading-snug">
-            {challenge.title}
+            {activeTitle}
           </h1>
           <p className="text-[14.5px] leading-[1.68] text-ink-2">
-            {renderRichText(challenge.prompt)}
+            {renderRichText(activePrompt)}
           </p>
         </div>
 
@@ -243,14 +284,24 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
               </p>
             )}
 
-            {verification.passed && challengeIndex < totalChallenges - 1 && (
+            {verification.passed && nextDrill ? (
               <button
-                onClick={onNext}
+                onClick={() => onSelectDrill(nextDrill.id)}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cta-bg hover:bg-cta-hover text-cta-fg font-semibold text-xs transition"
               >
-                Next lesson
+                Next: Practice {nextDrillIdx + 1}
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
+            ) : (
+              verification.passed && challengeIndex < totalChallenges - 1 && (
+                <button
+                  onClick={onNext}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-cta-bg hover:bg-cta-hover text-cta-fg font-semibold text-xs transition"
+                >
+                  Next lesson
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )
             )}
           </div>
         )}
@@ -275,14 +326,14 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
         )}
 
         {/* Optional Buggy Query card for Break & Fix lessons */}
-        {challenge.buggySql && (
+        {activeBuggySql && (
           <div className="rounded-xl border border-danger-border bg-danger-bg p-4 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-danger-text">
                 Buggy query to investigate
               </span>
               <button
-                onClick={() => onApplySql(challenge.buggySql!)}
+                onClick={() => onApplySql(activeBuggySql)}
                 className="inline-flex items-center gap-1 text-xs font-medium text-ink-2 hover:text-ink-1 transition"
               >
                 <Play className="w-3 h-3 fill-current text-accent" />
@@ -290,7 +341,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
               </button>
             </div>
             <pre className="font-mono text-[12px] text-ink-2 overflow-x-auto leading-relaxed">
-              {challenge.buggySql}
+              {activeBuggySql}
             </pre>
           </div>
         )}
@@ -336,7 +387,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
         {/* Hints & Solution */}
         <div className="space-y-3 pt-1">
           <div className="flex flex-wrap items-center gap-4 text-xs">
-            {hintsOpen < challenge.hints.length && (
+            {hintsOpen < activeHints.length && (
               <button
                 onClick={() => setHintsOpen((h) => h + 1)}
                 className="inline-flex items-center gap-1.5 text-accent-soft hover:text-ink-1 font-medium transition"
@@ -344,7 +395,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
                 <Lightbulb className="w-3.5 h-3.5" />
                 {hintsOpen === 0
                   ? 'Need a hint?'
-                  : `Show next hint (${hintsOpen}/${challenge.hints.length})`}
+                  : `Show next hint (${hintsOpen}/${activeHints.length})`}
               </button>
             )}
             <button
@@ -355,7 +406,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
               {showSolution ? 'Hide answer' : 'Show answer'}
             </button>
             <button
-              onClick={() => onApplySql(challenge.starterSql)}
+              onClick={() => onApplySql(activeStarterSql)}
               className="inline-flex items-center gap-1.5 text-ink-3 hover:text-ink-2 transition"
             >
               <RotateCcw className="w-3 h-3" />
@@ -365,7 +416,7 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
 
           {hintsOpen > 0 && (
             <div className="space-y-2">
-              {challenge.hints.slice(0, hintsOpen).map((hint, idx) => (
+              {activeHints.slice(0, hintsOpen).map((hint, idx) => (
                 <div
                   key={idx}
                   className="rounded-xl bg-accent-muted/50 border border-accent/20 px-4 py-3 text-[13px] text-ink-2 leading-relaxed"
@@ -384,14 +435,14 @@ export const LessonGuide: React.FC<LessonGuideProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-ink-3">Working answer</span>
                 <button
-                  onClick={() => onApplySql(challenge.solutionSql)}
+                  onClick={() => onApplySql(activeSolutionSql)}
                   className="text-xs font-medium text-accent-soft hover:text-ink-1 transition"
                 >
                   Put in editor →
                 </button>
               </div>
               <pre className="text-[13px] font-mono text-ink-2 overflow-x-auto leading-relaxed">
-                {challenge.solutionSql}
+                {activeSolutionSql}
               </pre>
             </div>
           )}

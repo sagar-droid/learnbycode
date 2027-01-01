@@ -174,6 +174,8 @@ export default function App() {
   const [pgSolvedIds, setPgSolvedIds] = useState<Set<string>>(() => loadSet(PG_SOLVED_KEY));
   const [gitSolvedIds, setGitSolvedIds] = useState<Set<string>>(() => loadSet(GIT_SOLVED_KEY));
   const [terminalSolvedIds, setTerminalSolvedIds] = useState<Set<string>>(() => loadSet(TERMINAL_SOLVED_KEY));
+  const [activeDrillId, setActiveDrillId] = useState<string | null>(null);
+  const [drillSolvedIds, setDrillSolvedIds] = useState<Set<string>>(() => loadSet('lbc_drills_solved_v1'));
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -188,6 +190,7 @@ export default function App() {
   useEffect(() => localStorage.setItem(PG_SOLVED_KEY, JSON.stringify(Array.from(pgSolvedIds))), [pgSolvedIds]);
   useEffect(() => localStorage.setItem(GIT_SOLVED_KEY, JSON.stringify(Array.from(gitSolvedIds))), [gitSolvedIds]);
   useEffect(() => localStorage.setItem(TERMINAL_SOLVED_KEY, JSON.stringify(Array.from(terminalSolvedIds))), [terminalSolvedIds]);
+  useEffect(() => localStorage.setItem('lbc_drills_solved_v1', JSON.stringify(Array.from(drillSolvedIds))), [drillSolvedIds]);
 
   const solvedIds = activeTrackId === 'postgres-17' ? pgSolvedIds : mysqlSolvedIds;
   const setSolvedIds = activeTrackId === 'postgres-17' ? setPgSolvedIds : setMysqlSolvedIds;
@@ -425,7 +428,7 @@ export default function App() {
     setChecking(true);
     setRunning(true);
     try {
-      const res = await api.verify(activeTrackId, activeChallenge.id, sql);
+      const res = await api.verify(activeTrackId, activeChallenge.id, sql, activeDrillId);
       if (mySeq !== reqSeqRef.current) return;
 
       if (res.bundle.query.error) {
@@ -439,11 +442,19 @@ export default function App() {
       }
       setVerification(res.verification);
       if (res.verification.passed) {
-        setSolvedIds((prev) => {
-          const next = new Set(prev);
-          next.add(activeChallenge.id);
-          return next;
-        });
+        if (activeDrillId) {
+          setDrillSolvedIds((prev) => {
+            const next = new Set(prev);
+            next.add(activeDrillId);
+            return next;
+          });
+        } else {
+          setSolvedIds((prev) => {
+            const next = new Set(prev);
+            next.add(activeChallenge.id);
+            return next;
+          });
+        }
       }
     } finally {
       if (mySeq === reqSeqRef.current) {
@@ -451,7 +462,7 @@ export default function App() {
         setRunning(false);
       }
     }
-  }, [activeChallenge, activeTrackId, sql, executeQuery, refreshSchema, setSolvedIds]);
+  }, [activeChallenge, activeDrillId, activeTrackId, sql, executeQuery, refreshSchema, setSolvedIds]);
 
   const loadSqlAndRunImmediately = useCallback(
     (nextSql: string, trackOverride?: TrackId) => {
@@ -470,6 +481,7 @@ export default function App() {
 
   const handleSelectChallenge = (ch: Challenge) => {
     setActiveChallengeId(ch.id);
+    setActiveDrillId(null);
     setVerification(null);
     setDisplayBundle(null);
     loadSqlAndRunImmediately(ch.starterSql);
@@ -477,6 +489,14 @@ export default function App() {
       view: activeTrackId === 'postgres-17' ? 'postgres-lesson' : 'mysql-lesson',
       lessonId: ch.id,
     });
+  };
+
+  const handleSelectDrill = (drillId: string | null) => {
+    if (!activeChallenge) return;
+    setActiveDrillId(drillId);
+    setVerification(null);
+    const drill = drillId ? activeChallenge.practice?.find((p) => p.id === drillId) : null;
+    loadSqlAndRunImmediately(drill ? drill.starterSql : activeChallenge.starterSql);
   };
 
   const handleSelectChallengeById = (id: string) => {
@@ -738,6 +758,9 @@ export default function App() {
             trackId={activeTrackId}
             verification={verification}
             solved={activeChallenge ? solvedIds.has(activeChallenge.id) : false}
+            activeDrillId={activeDrillId}
+            drillSolvedIds={drillSolvedIds}
+            onSelectDrill={handleSelectDrill}
             onApplySql={(s) => loadSqlAndRunImmediately(s)}
             onPreviewTable={handlePreviewTable}
             onOpenCommand={handleOpenCommand}

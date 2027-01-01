@@ -5,6 +5,18 @@ import {
   getNodeAt,
 } from './terminalEngine';
 
+export interface TerminalPracticeDrill {
+  id: string;
+  title: string;
+  difficulty: 'Warm-up' | 'Practice' | 'Deep dive';
+  prompt: string;
+  quickCommands: string[];
+  hint: string;
+  takeaway: string;
+  setup: () => TerminalState;
+  check: (state: TerminalState) => { passed: boolean; feedback: string };
+}
+
 export interface TerminalLesson {
   id: string;
   number: number;
@@ -17,6 +29,7 @@ export interface TerminalLesson {
   quickCommands: string[];
   hints: string[];
   whyItWorks: string;
+  practice?: TerminalPracticeDrill[];
   setup: () => TerminalState;
   check: (state: TerminalState) => { passed: boolean; feedback: string };
 }
@@ -67,6 +80,45 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Type `pwd` first, press Enter, then type `ls`.'],
     whyItWorks:
       'Because a terminal has no visual window by default, `pwd` and `ls` are your eyes inside the filesystem.',
+    practice: [
+      {
+        id: 'term-pwd-ls-p1',
+        title: 'Peek inside a subfolder without moving',
+        difficulty: 'Warm-up',
+        prompt:
+          'List the contents of `projects/shoppulse` **without leaving** your home folder (`ls projects/shoppulse`), then run `pwd` to confirm you are still in `/home/learner`.',
+        quickCommands: ['ls projects/shoppulse', 'pwd'],
+        hint: 'Pass the folder path directly to `ls`, then run `pwd` to double-check your location.',
+        takeaway: 'You can inspect any subfolder with `ls <path>` without changing your current working directory.',
+        setup: () => createBaseFilesystem(),
+        check: (s) =>
+          s.cwd === '/home/learner' &&
+          ranCommand(s, (c) => c.startsWith('ls') && c.includes('projects/shoppulse')) &&
+          ranCommand(s, (c) => c === 'pwd')
+            ? { passed: true, feedback: 'Nice! You inspected projects/shoppulse while staying right in /home/learner.' }
+            : { passed: false, feedback: 'Run ls projects/shoppulse and then pwd (stay inside /home/learner).' },
+      },
+      {
+        id: 'term-pwd-ls-p2',
+        title: 'Read sizes and permissions with ls -l',
+        difficulty: 'Practice',
+        prompt:
+          'Inside `projects/shoppulse`, run `ls -l` to see **permissions and file sizes**, then peek inside the `logs` folder with `ls logs`.',
+        quickCommands: ['ls -l', 'ls logs'],
+        hint: 'Use `-l` for long format, then pass `logs` as an argument to `ls`.',
+        takeaway: '`ls -l` turns plain names into a detailed table of permissions, owners, and byte sizes.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => /^ls\s+-[a-z]*l/i.test(c)) &&
+          ranCommand(s, (c) => c.startsWith('ls') && c.includes('logs'))
+            ? { passed: true, feedback: 'Awesome! You checked full file metadata and peeked inside logs/.' }
+            : { passed: false, feedback: 'Run both ls -l and ls logs.' },
+      },
+    ],
     setup: () => createBaseFilesystem(),
     check: (s) =>
       ranCommand(s, (c) => c === 'pwd') && ranCommand(s, (c) => c.startsWith('ls'))
@@ -115,6 +167,48 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `cd projects/shoppulse`.'],
     whyItWorks:
       'Paths without a leading `/` are *relative* to your current folder. Paths starting with `/` are *absolute*.',
+    practice: [
+      {
+        id: 'term-cd-p1',
+        title: 'Hop sideways using ..',
+        difficulty: 'Warm-up',
+        prompt:
+          'You are starting inside `projects/shoppulse/src`. Move **up one folder and into** `logs` in a single command using `cd ../logs`, then verify with `pwd`.',
+        quickCommands: ['cd ../logs', 'pwd'],
+        hint: 'Combine `..` (parent folder) and the sibling folder name: `cd ../logs`.',
+        takeaway: 'Chaining `..` with a sibling path lets you hop across folders in one step instead of two.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse/src';
+          return s;
+        },
+        check: (s) =>
+          s.cwd === '/home/learner/projects/shoppulse/logs'
+            ? { passed: true, feedback: 'Clean hop straight from src/ into logs/!' }
+            : { passed: false, feedback: 'Navigate to projects/shoppulse/logs using cd ../logs.' },
+      },
+      {
+        id: 'term-cd-p2',
+        title: 'Jump home with ~ then use an absolute path',
+        difficulty: 'Practice',
+        prompt:
+          'Jump straight home with `cd ~`, then jump directly into `/home/learner/projects/shoppulse/src` using an **absolute path** starting with `/`.',
+        quickCommands: ['cd ~', 'cd /home/learner/projects/shoppulse/src'],
+        hint: 'Run `cd ~` first, then `cd /home/learner/projects/shoppulse/src`.',
+        takeaway: 'Use `~` to reset home fast and leading `/` absolute paths when you want a destination independent of your cwd.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse/logs';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => c === 'cd ~' || c === 'cd') &&
+          ranCommand(s, (c) => c === 'cd /home/learner/projects/shoppulse/src') &&
+          s.cwd === '/home/learner/projects/shoppulse/src'
+            ? { passed: true, feedback: 'Mastered both ~ and absolute paths!' }
+            : { passed: false, feedback: 'Run cd ~ and then cd /home/learner/projects/shoppulse/src.' },
+      },
+    ],
     setup: () => createBaseFilesystem(),
     check: (s) =>
       s.cwd === '/home/learner/projects/shoppulse'
@@ -162,6 +256,44 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `ls -la` inside `projects/shoppulse` and watch `.env` and `.gitignore` appear!'],
     whyItWorks:
       'Configuration files (`.env`, `.bashrc`, `.gitignore`) start with `.` so normal `ls` stays tidy.',
+    practice: [
+      {
+        id: 'term-hidden-files-p1',
+        title: 'Uncover your hidden .bashrc config',
+        difficulty: 'Warm-up',
+        prompt:
+          'Dotfiles live in your home directory too. Run `ls -a` to reveal `.bashrc`, then inspect what is inside it with `cat .bashrc`.',
+        quickCommands: ['ls -a', 'cat .bashrc'],
+        hint: 'Reveal hidden files with `ls -a`, then read `.bashrc` using `cat`.',
+        takeaway: 'Your shell startup settings live in hidden dotfiles like `.bashrc` inside your home directory.',
+        setup: () => createBaseFilesystem(),
+        check: (s) =>
+          ranCommand(s, (c) => /^ls\s+-[a-z]*a/i.test(c)) &&
+          ranCommand(s, (c) => c === 'cat .bashrc')
+            ? { passed: true, feedback: 'You revealed and inspected your hidden .bashrc file!' }
+            : { passed: false, feedback: 'Run ls -a and then cat .bashrc.' },
+      },
+      {
+        id: 'term-hidden-files-p2',
+        title: 'Audit .env inside a project',
+        difficulty: 'Practice',
+        prompt:
+          'List **all files with permissions** in `projects/shoppulse` using `ls -la`, then read the hidden `.env` file with `cat .env` to check its configuration.',
+        quickCommands: ['ls -la', 'cat .env'],
+        hint: 'Combine `-l` and `-a` into `ls -la`, then run `cat .env`.',
+        takeaway: 'Combining `ls -la` with `cat` is the quickest way to verify hidden app config files exist and read cleanly.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => /^ls\s+-[a-z]*a/i.test(c) && /l/i.test(c)) &&
+          ranCommand(s, (c) => c === 'cat .env')
+            ? { passed: true, feedback: 'Spot on! You found .env with ls -la and inspected its PORT and DB_HOST values.' }
+            : { passed: false, feedback: 'Run ls -la and then cat .env.' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -219,6 +351,53 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `tail -n 3 logs/app.log`.'],
     whyItWorks:
       'Real production logs can have millions of lines — `head` and `tail` let you inspect them instantly without flooding your screen.',
+    practice: [
+      {
+        id: 'term-read-files-p1',
+        title: 'Preview the top of a log with head',
+        difficulty: 'Warm-up',
+        prompt:
+          'Check when the server first booted by printing only the **first 2 lines** of `logs/app.log` using `head -n 2 logs/app.log`.',
+        quickCommands: ['head -n 2 logs/app.log'],
+        hint: 'Use `head -n 2` followed by the path `logs/app.log`.',
+        takeaway: '`head -n N` lets you inspect headers or startup entries without scrolling past the rest of a huge file.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => /^head\s+(-n\s*2|-2)\s+logs\/app\.log$/.test(c))
+            ? { passed: true, feedback: 'Clean preview of the first 2 startup lines!' }
+            : { passed: false, feedback: 'Run: head -n 2 logs/app.log' },
+      },
+      {
+        id: 'term-read-files-p2',
+        title: 'Isolate one exact line with head | tail',
+        difficulty: 'Deep dive',
+        prompt:
+          'Grab **only line 4** of `logs/app.log` (the Redis error) by piping `head` into `tail`: `head -n 4 logs/app.log | tail -n 1`.',
+        quickCommands: ['head -n 4 logs/app.log | tail -n 1'],
+        hint: 'Take the first 4 lines with `head -n 4`, then pipe (`|`) into `tail -n 1`.',
+        takeaway: 'Chaining `head -n K | tail -n 1` pulls out the exact K-th line of any text file in seconds.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          s.history.some(
+            (h) =>
+              !h.isError &&
+              h.command.includes('head') &&
+              h.command.includes('|') &&
+              h.command.includes('tail') &&
+              h.output.includes('Failed to connect to Redis cache')
+          )
+            ? { passed: true, feedback: 'Nailed it! You isolated line 4 directly with head | tail.' }
+            : { passed: false, feedback: 'Run: head -n 4 logs/app.log | tail -n 1' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -270,6 +449,48 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['First run `mkdir docs`, then run `touch docs/guide.md`.'],
     whyItWorks:
       'Shell commands let you scaffold entire folder structures cleanly in seconds.',
+    practice: [
+      {
+        id: 'term-mkdir-touch-p1',
+        title: 'Create nested folders in one step (mkdir -p)',
+        difficulty: 'Warm-up',
+        prompt:
+          'Create the nested path `config/env` in **one command** using `mkdir -p config/env`, then add an empty `config/env/local.env` file.',
+        quickCommands: ['mkdir -p config/env', 'touch config/env/local.env'],
+        hint: 'Add `-p` to `mkdir` so it creates missing parent folders automatically.',
+        takeaway: '`mkdir -p` safely creates an entire chain of nested directories in a single call.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => c.startsWith('mkdir') && c.includes('-p')) &&
+          Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/config/env/local.env'))
+            ? { passed: true, feedback: 'Created config/env/ and local.env in two crisp commands!' }
+            : { passed: false, feedback: 'Run mkdir -p config/env and then touch config/env/local.env.' },
+      },
+      {
+        id: 'term-mkdir-touch-p2',
+        title: 'Scaffold a tests directory and inspect with tree',
+        difficulty: 'Practice',
+        prompt:
+          'Create a `tests` folder and an empty `tests/orders.test.js` file, then run `tree` to verify the full project layout.',
+        quickCommands: ['mkdir tests', 'touch tests/orders.test.js', 'tree'],
+        hint: 'Run `mkdir tests`, `touch tests/orders.test.js`, and finish with `tree`.',
+        takeaway: 'Running `tree` after scaffolding confirms every new directory and placeholder file landed in the right spot.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/tests/orders.test.js')) &&
+          ranCommand(s, (c) => c.startsWith('tree'))
+            ? { passed: true, feedback: 'tests/orders.test.js is in place and verified in the directory tree!' }
+            : { passed: false, feedback: 'Create tests/orders.test.js and run tree.' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -321,6 +542,48 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `cp notes.txt backup.txt`, then `mv backup.txt notes-old.txt`.'],
     whyItWorks:
       'Linux has no separate `rename` command for everyday use — `mv` handles both moving and renaming.',
+    practice: [
+      {
+        id: 'term-cp-mv-p1',
+        title: 'Back up a dotfile before editing',
+        difficulty: 'Warm-up',
+        prompt:
+          'Create a safety backup of `.env` named `.env.bak` using `cp .env .env.bak`, then run `ls -la` to confirm both exist.',
+        quickCommands: ['cp .env .env.bak', 'ls -la'],
+        hint: 'Copy `.env` to `.env.bak` with `cp`, then list hidden files with `ls -la`.',
+        takeaway: 'Making a `.bak` copy before modifying config files gives you an instant rollback if anything breaks.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/.env')) &&
+          Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/.env.bak'))
+            ? { passed: true, feedback: 'Backed up .env to .env.bak while keeping the original intact!' }
+            : { passed: false, feedback: 'Run cp .env .env.bak and check with ls -la.' },
+      },
+      {
+        id: 'term-cp-mv-p2',
+        title: 'Move a file into another directory',
+        difficulty: 'Practice',
+        prompt:
+          'Create an `archive` folder (`mkdir archive`), then **move** `logs/access.log` inside it using `mv logs/access.log archive/`.',
+        quickCommands: ['mkdir archive', 'mv logs/access.log archive/'],
+        hint: 'When the destination is an existing folder (`archive/`), `mv` keeps the original filename inside it.',
+        takeaway: 'Passing an existing directory as the destination moves a file into that folder without retyping its filename.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/archive/access.log')) &&
+          !getNodeAt(s.root, '/home/learner/projects/shoppulse/logs/access.log')
+            ? { passed: true, feedback: 'Cleanly moved access.log from logs/ into archive/!' }
+            : { passed: false, feedback: 'Run mkdir archive and then mv logs/access.log archive/.' },
+      },
+    ],
     setup: () => createBaseFilesystem(),
     check: (s) =>
       Boolean(getNodeAt(s.root, '/home/learner/notes-old.txt')) &&
@@ -369,6 +632,87 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `rm temp.log`.'],
     whyItWorks:
       'Terminal deletes skip the Trash/Recycle Bin, which is why experienced developers always double-check filenames before hitting Enter.',
+    practice: [
+      {
+        id: 'term-rm-p1',
+        title: 'Look before you delete inside logs/',
+        difficulty: 'Warm-up',
+        prompt:
+          'List `logs` first (`ls logs`) so you see exactly what is inside, then delete only `logs/old-debug.log` while keeping `app.log` and `access.log` safe.',
+        quickCommands: ['ls logs', 'rm logs/old-debug.log'],
+        hint: 'Inspect `logs` with `ls logs` first, then run `rm logs/old-debug.log`.',
+        takeaway: 'Listing a directory right before `rm` builds the habit that prevents accidentally deleting live files.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          const logsDir = getNodeAt(s.root, '/home/learner/projects/shoppulse/logs');
+          if (logsDir?.children) {
+            logsDir.children['old-debug.log'] = {
+              type: 'file',
+              name: 'old-debug.log',
+              permissions: 'rw-r--r--',
+              content: 'stale debug trace from last month',
+            };
+          }
+          return s;
+        },
+        check: (s) => {
+          const lsIdx = s.history.findIndex((h) => !h.isError && h.command.trim().startsWith('ls'));
+          const rmIdx = s.history.findIndex(
+            (h) => !h.isError && h.command.trim().startsWith('rm') && h.command.includes('old-debug.log')
+          );
+          return lsIdx >= 0 &&
+            rmIdx >= 0 &&
+            !getNodeAt(s.root, '/home/learner/projects/shoppulse/logs/old-debug.log') &&
+            Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/logs/app.log')) &&
+            Boolean(getNodeAt(s.root, '/home/learner/projects/shoppulse/logs/access.log'))
+            ? { passed: true, feedback: 'Careful and clean — old-debug.log is gone and both active logs are intact!' }
+            : { passed: false, feedback: 'Run ls logs first, then rm logs/old-debug.log.' };
+        },
+      },
+      {
+        id: 'term-rm-p2',
+        title: 'Remove a non-empty folder with rm -r',
+        difficulty: 'Deep dive',
+        prompt:
+          'Plain `rm` refuses to delete folders. Remove the leftover `scratch` directory and everything inside it using **`rm -r scratch`**, then confirm with `ls`.',
+        quickCommands: ['rm -r scratch', 'ls'],
+        hint: 'Add the recursive `-r` flag: `rm -r scratch`.',
+        takeaway: 'Linux requires `-r` (recursive) on `rm` as a deliberate safety guardrail before deleting directories.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          const home = getNodeAt(s.root, '/home/learner');
+          if (home?.children) {
+            home.children['scratch'] = {
+              type: 'dir',
+              name: 'scratch',
+              permissions: 'rwxr-xr-x',
+              children: {
+                cache: {
+                  type: 'dir',
+                  name: 'cache',
+                  permissions: 'rwxr-xr-x',
+                  children: {
+                    'tmp.txt': {
+                      type: 'file',
+                      name: 'tmp.txt',
+                      permissions: 'rw-r--r--',
+                      content: 'disposable cache data',
+                    },
+                  },
+                },
+              },
+            };
+          }
+          return s;
+        },
+        check: (s) =>
+          !getNodeAt(s.root, '/home/learner/scratch') &&
+          Boolean(getNodeAt(s.root, '/home/learner/notes.txt'))
+            ? { passed: true, feedback: 'Removed scratch/ recursively while leaving your other files safe!' }
+            : { passed: false, feedback: 'Run: rm -r scratch' },
+      },
+    ],
     setup: () => createBaseFilesystem(),
     check: (s) =>
       !getNodeAt(s.root, '/home/learner/temp.log')
@@ -421,6 +765,52 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `echo "Hello Linux" > hello.txt`, then check it with `cat hello.txt`.'],
     whyItWorks:
       'Almost every shell command outputs plain text so you can save it straight into files with `>` or `>>`.',
+    practice: [
+      {
+        id: 'term-redirect-p1',
+        title: 'Save filtered command output to a file',
+        difficulty: 'Warm-up',
+        prompt:
+          'You can redirect **any** command output — not just `echo`! Save all `WARN` lines from `logs/app.log` into `warnings.log` using `grep WARN logs/app.log > warnings.log`, then read it with `cat`.',
+        quickCommands: ['grep WARN logs/app.log > warnings.log', 'cat warnings.log'],
+        hint: 'Place `> warnings.log` at the end of your `grep WARN logs/app.log` command.',
+        takeaway: 'Redirecting real command output with `>` turns one-off inspections into shareable report files.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) => {
+          const f = getNodeAt(s.root, '/home/learner/projects/shoppulse/warnings.log');
+          const content = f?.content || '';
+          return content.includes('Slow query detected') && content.includes('Memory usage reached 78%')
+            ? { passed: true, feedback: 'Saved both WARN lines straight into warnings.log!' }
+            : { passed: false, feedback: 'Run: grep WARN logs/app.log > warnings.log' };
+        },
+      },
+      {
+        id: 'term-redirect-p2',
+        title: 'Expand $USER and append with >>',
+        difficulty: 'Practice',
+        prompt:
+          'Write `"Owner: $USER"` into `report.txt` with `>` (watch `$USER` expand!), then **append** `"Status: ready"` on a second line using `>>` so nothing is overwritten.',
+        quickCommands: [
+          'echo "Owner: $USER" > report.txt',
+          'echo "Status: ready" >> report.txt',
+          'cat report.txt',
+        ],
+        hint: 'Use single `>` for the first line and double `>>` for the second line so you do not erase the first.',
+        takeaway: 'Double quotes expand environment variables like `$USER`, and `>>` keeps existing lines intact.',
+        setup: () => createBaseFilesystem(),
+        check: (s) => {
+          const f = getNodeAt(s.root, '/home/learner/report.txt');
+          const content = f?.content || '';
+          return content.includes('Owner: learner') && content.includes('Status: ready')
+            ? { passed: true, feedback: 'Both lines saved cleanly with $USER expanded to learner!' }
+            : { passed: false, feedback: 'Write "Owner: $USER" with > and append "Status: ready" with >> into report.txt.' };
+        },
+      },
+    ],
     setup: () => createBaseFilesystem(),
     check: (s) => {
       const f = getNodeAt(s.root, '/home/learner/hello.txt');
@@ -470,6 +860,56 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Compare `grep ERROR logs/app.log` (3 hits) vs `grep -i error logs/app.log` (4 hits)!'],
     whyItWorks:
       'Log files mix casing (`ERROR` vs `error`). Adding `-i` ensures you never miss a real failure.',
+    practice: [
+      {
+        id: 'term-grep-p1',
+        title: 'Show line numbers (-n) and match counts (-c)',
+        difficulty: 'Warm-up',
+        prompt:
+          'Run `grep -in error logs/app.log` to print each error with its **line number**, then run `grep -ic error logs/app.log` to print **only the count**.',
+        quickCommands: ['grep -in error logs/app.log', 'grep -ic error logs/app.log'],
+        hint: 'Combine `-i` with `-n` (line numbers) and then `-i` with `-c` (count only).',
+        takeaway: 'Adding `-n` pinpoints exact lines for debugging, while `-c` summarizes match totals instantly.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(
+            s,
+            (c) => /^grep\b/.test(c) && /-[a-z]*i/i.test(c) && /-[a-z]*n/i.test(c) && c.includes('app.log')
+          ) &&
+          ranCommand(
+            s,
+            (c) => /^grep\b/.test(c) && /-[a-z]*i/i.test(c) && /-[a-z]*c/i.test(c) && c.includes('app.log')
+          )
+            ? { passed: true, feedback: 'Great! You saw both exact line numbers and the total count (4).' }
+            : { passed: false, feedback: 'Run both grep -in error logs/app.log and grep -ic error logs/app.log.' },
+      },
+      {
+        id: 'term-grep-p2',
+        title: 'Hide noisy lines with invert match (-v)',
+        difficulty: 'Practice',
+        prompt:
+          'Strip out routine `INFO` lines so only warnings and errors remain! Run `grep -v INFO logs/app.log`.',
+        quickCommands: ['grep -v INFO logs/app.log'],
+        hint: 'The `-v` flag inverts `grep` so it prints lines that do **not** match the pattern.',
+        takeaway: '`grep -v` filters out chatty normal traffic so real anomalies jump straight off the screen.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(
+            s,
+            (c) => /^grep\b/.test(c) && /-[a-z]*v/i.test(c) && /info/i.test(c) && c.includes('app.log')
+          )
+            ? { passed: true, feedback: 'Clean! Only the 6 WARN and ERROR lines are left.' }
+            : { passed: false, feedback: 'Run: grep -v INFO logs/app.log' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -521,6 +961,61 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Click the quick command or type `cat logs/app.log | grep -i error | wc -l`.'],
     whyItWorks:
       'Small focused tools (`cat`, `grep`, `wc`) become unstoppable when you snap them together with pipes.',
+    practice: [
+      {
+        id: 'term-pipes-p1',
+        title: 'Filter out INFO and reverse-sort logs',
+        difficulty: 'Practice',
+        prompt:
+          'Chain two commands to drop routine `INFO` lines and sort the remaining entries **newest-first**: `grep -v INFO logs/app.log | sort -r`.',
+        quickCommands: ['grep -v INFO logs/app.log | sort -r'],
+        hint: 'Pipe the output of `grep -v INFO logs/app.log` straight into `sort -r`.',
+        takeaway: 'Piping into `sort -r` flips timestamped logs so the latest warnings and errors appear at the top.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => c.includes('|') && c.includes('grep') && c.includes('sort'))
+            ? { passed: true, feedback: 'Smooth 2-stage pipeline — newest warnings and errors right at the top!' }
+            : { passed: false, feedback: 'Run: grep -v INFO logs/app.log | sort -r' },
+      },
+      {
+        id: 'term-pipes-p2',
+        title: 'Deduplicate entries with sort | uniq',
+        difficulty: 'Deep dive',
+        prompt:
+          '`uniq` only removes **adjacent** duplicates — so you must `sort` first! Run `cat logs/status.txt | sort | uniq` to see unique HTTP codes, then pipe to `wc -l` to count them.',
+        quickCommands: [
+          'cat logs/status.txt | sort | uniq',
+          'cat logs/status.txt | sort | uniq | wc -l',
+        ],
+        hint: 'Place `sort` immediately before `uniq` so matching status codes sit next to each other.',
+        takeaway: 'Because `uniq` compares neighboring lines, `sort | uniq` is one of the most iconic idioms in Linux.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          const logsDir = getNodeAt(s.root, '/home/learner/projects/shoppulse/logs');
+          if (logsDir?.children) {
+            logsDir.children['status.txt'] = {
+              type: 'file',
+              name: 'status.txt',
+              permissions: 'rw-r--r--',
+              content: ['200', '404', '200', '500', '404', '200', '200', '500'].join('\n'),
+            };
+          }
+          return s;
+        },
+        check: (s) =>
+          ranCommand(
+            s,
+            (c) => c.includes('status.txt') && c.includes('sort') && c.includes('uniq') && c.includes('|')
+          )
+            ? { passed: true, feedback: '8 raw status lines collapsed cleanly into 3 unique codes (200, 404, 500)!' }
+            : { passed: false, feedback: 'Run: cat logs/status.txt | sort | uniq' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -572,6 +1067,45 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `find . -name "*.log"`.'],
     whyItWorks:
       'Unlike `ls`, `find` searches deeply across nested subfolders automatically.',
+    practice: [
+      {
+        id: 'term-find-p1',
+        title: 'Target a specific subfolder with find',
+        difficulty: 'Warm-up',
+        prompt:
+          'Instead of scanning the whole project, search only inside `src` for JavaScript files using `find src -name "*.js"`.',
+        quickCommands: ['find src -name "*.js"'],
+        hint: 'Replace `.` with `src` as the starting directory and quote `"*.js"`.',
+        takeaway: 'Scoping `find` to a specific subfolder keeps searches fast and noise-free on large repos.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          return s;
+        },
+        check: (s) =>
+          ranCommand(s, (c) => c.startsWith('find') && c.includes('src') && c.includes('*.js'))
+            ? { passed: true, feedback: 'Found server.js and routes.js inside src/!' }
+            : { passed: false, feedback: 'Run: find src -name "*.js"' },
+      },
+      {
+        id: 'term-find-p2',
+        title: 'Count all .log files with find | wc -l',
+        difficulty: 'Practice',
+        prompt:
+          'Starting from `/home/learner`, locate every `.log` file across all nested folders and pipe into `wc -l` to count them: `find . -name "*.log" | wc -l`.',
+        quickCommands: ['find . -name "*.log" | wc -l'],
+        hint: 'Combine `find . -name "*.log"` with `| wc -l` to turn paths into a single count.',
+        takeaway: 'Piping `find` into `wc -l` answers "how many matching files exist?" across an entire directory tree.',
+        setup: () => createBaseFilesystem(),
+        check: (s) =>
+          ranCommand(
+            s,
+            (c) => c.startsWith('find') && c.includes('*.log') && c.includes('|') && c.includes('wc')
+          )
+            ? { passed: true, feedback: 'Counted all 3 .log files across /home/learner in one command!' }
+            : { passed: false, feedback: 'Run: find . -name "*.log" | wc -l' },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';
@@ -624,6 +1158,54 @@ export const terminalLessons: TerminalLesson[] = [
     hints: ['Run `chmod +x deploy.sh` and watch the permission label change right in the file tree!'],
     whyItWorks:
       'Linux protects systems by ensuring newly downloaded or created scripts are not executable until you explicitly grant `x`.',
+    practice: [
+      {
+        id: 'term-chmod-p1',
+        title: 'Lock down secrets with chmod 600',
+        difficulty: 'Warm-up',
+        prompt:
+          '`.env` is currently readable by everyone (`rw-r--r--`). Restrict it so **only the owner** can read and write it using `chmod 600 .env`, then verify with `ls -la`.',
+        quickCommands: ['chmod 600 .env', 'ls -la'],
+        hint: 'Mode `600` sets owner to read/write (`rw-`) and everyone else to none (`---`).',
+        takeaway: 'Use `chmod 600` on sensitive files like `.env` and SSH private keys so other users cannot read your secrets.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          s.showHiddenInTree = true;
+          return s;
+        },
+        check: (s) => {
+          const f = getNodeAt(s.root, '/home/learner/projects/shoppulse/.env');
+          return f && f.permissions === 'rw-------'
+            ? { passed: true, feedback: 'Locked down! .env is now rw------- (owner read/write only).' }
+            : { passed: false, feedback: 'Run: chmod 600 .env' };
+        },
+      },
+      {
+        id: 'term-chmod-p2',
+        title: 'Toggle execute with octal 755 and -x',
+        difficulty: 'Practice',
+        prompt:
+          'First grant execute rights to `deploy.sh` using octal notation (`chmod 755 deploy.sh`), then revoke execute permission with `chmod -x deploy.sh` so it returns to `rw-r--r--`.',
+        quickCommands: ['chmod 755 deploy.sh', 'chmod -x deploy.sh', 'ls -la'],
+        hint: 'Run `chmod 755 deploy.sh` first, then `chmod -x deploy.sh`.',
+        takeaway: 'You can add or revoke execute bits with symbolic (`+x` / `-x`) or exact numeric (`755` / `644`) modes.',
+        setup: () => {
+          const s = createBaseFilesystem();
+          s.cwd = '/home/learner/projects/shoppulse';
+          s.showHiddenInTree = true;
+          return s;
+        },
+        check: (s) => {
+          const f = getNodeAt(s.root, '/home/learner/projects/shoppulse/deploy.sh');
+          return ranCommand(s, (c) => c === 'chmod 755 deploy.sh') &&
+            ranCommand(s, (c) => c === 'chmod -x deploy.sh') &&
+            Boolean(f && f.permissions === 'rw-r--r--')
+            ? { passed: true, feedback: 'Flipped deploy.sh to rwxr-xr-x with 755 and safely back to rw-r--r-- with -x!' }
+            : { passed: false, feedback: 'Run chmod 755 deploy.sh and then chmod -x deploy.sh.' };
+        },
+      },
+    ],
     setup: () => {
       const s = createBaseFilesystem();
       s.cwd = '/home/learner/projects/shoppulse';

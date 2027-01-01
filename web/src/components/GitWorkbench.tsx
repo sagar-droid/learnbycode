@@ -21,6 +21,7 @@ import {
   SyntaxBreakdownList,
   WhenAndWhyBlock,
 } from './LessonContextCard';
+import { PracticeTabs } from './PracticeTabs';
 import {
   GitState,
   createBaseRepo,
@@ -85,6 +86,18 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
   const [lessonId, setLessonId] = useState<string | null>(initialLessonId);
   const lessonIndex = gitLessons.findIndex((l) => l.id === lessonId);
   const activeLesson: GitLesson | null = lessonIndex >= 0 ? gitLessons[lessonIndex] : null;
+  const [activeDrillId, setActiveDrillId] = useState<string | null>(null);
+  const [drillSolvedIds, setDrillSolvedIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('lbc_git_drills_v1');
+      return raw ? new Set(JSON.parse(raw)) : new Set();
+    } catch {
+      return new Set();
+    }
+  });
+  const activeDrill = activeDrillId
+    ? activeLesson?.practice?.find((p) => p.id === activeDrillId) || null
+    : null;
 
   const [gitState, setGitState] = useState<GitState>(() =>
     activeLesson ? activeLesson.setup() : createBaseRepo()
@@ -104,6 +117,7 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
   }, [initialLessonId]);
 
   useEffect(() => {
+    setActiveDrillId(null);
     const next = activeLesson ? activeLesson.setup() : createBaseRepo();
     setGitState(next);
     setUndoStack([]);
@@ -112,16 +126,37 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
   }, [lessonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    try {
+      localStorage.setItem('lbc_git_drills_v1', JSON.stringify(Array.from(drillSolvedIds)));
+    } catch {
+      // ignore
+    }
+  }, [drillSolvedIds]);
+
+  useEffect(() => {
     termEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [gitState.commandHistory.length]);
 
-  const checkStatus = activeLesson ? activeLesson.check(gitState) : null;
+  const checkStatus = activeDrill
+    ? activeDrill.check(gitState)
+    : activeLesson
+    ? activeLesson.check(gitState)
+    : null;
 
   useEffect(() => {
-    if (activeLesson && checkStatus?.passed && !solvedIds.has(activeLesson.id)) {
+    if (!checkStatus?.passed) return;
+    if (activeDrill) {
+      if (!drillSolvedIds.has(activeDrill.id)) {
+        setDrillSolvedIds((prev) => {
+          const next = new Set(prev);
+          next.add(activeDrill.id);
+          return next;
+        });
+      }
+    } else if (activeLesson && !solvedIds.has(activeLesson.id)) {
       onMarkSolved(activeLesson.id);
     }
-  }, [activeLesson, checkStatus?.passed, solvedIds, onMarkSolved]);
+  }, [activeLesson, activeDrill, checkStatus?.passed, solvedIds, drillSolvedIds, onMarkSolved]);
 
   const execute = (cmdRaw: string) => {
     const cmd = cmdRaw.trim();
@@ -144,8 +179,24 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
 
   const handleReset = () => {
     setUndoStack([]);
-    setGitState(activeLesson ? activeLesson.setup() : createBaseRepo());
+    setGitState(
+      activeDrill
+        ? activeDrill.setup()
+        : activeLesson
+        ? activeLesson.setup()
+        : createBaseRepo()
+    );
     setCommandInput('');
+  };
+
+  const handleSelectDrill = (drillId: string | null) => {
+    if (!activeLesson) return;
+    setActiveDrillId(drillId);
+    setUndoStack([]);
+    setHintsOpen(0);
+    setCommandInput('');
+    const drill = drillId ? activeLesson.practice?.find((p) => p.id === drillId) : null;
+    setGitState(drill ? drill.setup() : activeLesson.setup());
   };
 
   const handleSelectLesson = (l: GitLesson) => {
@@ -239,7 +290,7 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   <span className="font-mono">
                     Lesson {activeLesson.number} of {gitLessons.length}
                   </span>
-                  {solvedIds.has(activeLesson.id) && (
+                  {(activeDrill ? drillSolvedIds.has(activeDrill.id) : solvedIds.has(activeLesson.id)) && (
                     <span className="inline-flex items-center gap-1 text-accent-soft font-medium">
                       <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
                       Done
@@ -247,12 +298,31 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   )}
                 </div>
 
+                {activeLesson.practice && activeLesson.practice.length > 0 && (
+                  <PracticeTabs
+                    mainSolved={solvedIds.has(activeLesson.id)}
+                    drills={activeLesson.practice.map((d) => ({
+                      id: d.id,
+                      label: d.title,
+                      difficulty: d.difficulty,
+                      solved: drillSolvedIds.has(d.id),
+                    }))}
+                    activeDrillId={activeDrill?.id || null}
+                    onSelect={handleSelectDrill}
+                  />
+                )}
+
                 <div className="space-y-2.5">
+                  {activeDrill && (
+                    <div className="text-[11px] font-medium uppercase tracking-wider text-ink-3">
+                      {activeDrill.difficulty} • Extra practice
+                    </div>
+                  )}
                   <h1 className="text-[22px] font-semibold tracking-tight text-ink-1 leading-snug">
-                    {activeLesson.title}
+                    {activeDrill ? activeDrill.title : activeLesson.title}
                   </h1>
                   <p className="text-[14.5px] leading-[1.68] text-ink-2">
-                    {renderRichText(activeLesson.prompt)}
+                    {renderRichText(activeDrill ? activeDrill.prompt : activeLesson.prompt)}
                   </p>
                 </div>
 
@@ -260,26 +330,43 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   <LessonBackgroundBlock background={activeLesson.context.background} />
                 )}
 
-                {checkStatus?.passed && (
-                  <div className="rounded-2xl border border-accent/35 bg-accent-muted/70 p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-ink-1">
-                      <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
-                      {checkStatus.feedback}
+                {checkStatus?.passed && (() => {
+                  const drills = activeLesson.practice || [];
+                  const nextDrillIdx = activeDrill
+                    ? drills.findIndex((d) => d.id === activeDrill.id) + 1
+                    : 0;
+                  const nextDrill = drills[nextDrillIdx] || null;
+                  return (
+                    <div className="rounded-2xl border border-accent/35 bg-accent-muted/70 p-4 space-y-2.5">
+                      <div className="flex items-center gap-2 text-sm font-semibold text-ink-1">
+                        <CheckCircle2 className="w-4 h-4 text-accent shrink-0" />
+                        {checkStatus.feedback}
+                      </div>
+                      <p className="text-[13px] text-ink-2 leading-relaxed">
+                        {renderRichText(activeDrill ? activeDrill.takeaway : activeLesson.whyItWorks)}
+                      </p>
+                      {nextDrill ? (
+                        <button
+                          onClick={() => handleSelectDrill(nextDrill.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cta-bg hover:bg-cta-hover text-cta-fg font-semibold text-xs transition"
+                        >
+                          Next: Practice {nextDrillIdx + 1}
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        lessonIndex < gitLessons.length - 1 && (
+                          <button
+                            onClick={() => handleSelectLesson(gitLessons[lessonIndex + 1])}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cta-bg hover:bg-cta-hover text-cta-fg font-semibold text-xs transition"
+                          >
+                            Next lesson
+                            <ArrowRight className="w-3.5 h-3.5" />
+                          </button>
+                        )
+                      )}
                     </div>
-                    <p className="text-[13px] text-ink-2 leading-relaxed">
-                      {renderRichText(activeLesson.whyItWorks)}
-                    </p>
-                    {lessonIndex < gitLessons.length - 1 && (
-                      <button
-                        onClick={() => handleSelectLesson(gitLessons[lessonIndex + 1])}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cta-bg hover:bg-cta-hover text-cta-fg font-semibold text-xs transition"
-                      >
-                        Next lesson
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                )}
+                  );
+                })()}
 
                 {activeLesson.syntaxBlocks.map((block, i) => (
                   <SyntaxBlockCard key={i} block={block} />
@@ -299,7 +386,7 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                     Click to try a command (or type it in the terminal):
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    {activeLesson.quickCommands.map((qc) => (
+                    {(activeDrill ? activeDrill.quickCommands : activeLesson.quickCommands).map((qc) => (
                       <button
                         key={qc}
                         onClick={() => execute(qc)}
@@ -318,9 +405,9 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                   />
                 )}
 
-                {!checkStatus?.passed && activeLesson.hints.length > 0 && (
+                {!checkStatus?.passed && (activeDrill ? [activeDrill.hint] : activeLesson.hints).length > 0 && (
                   <div className="space-y-2 pt-1">
-                    {hintsOpen < activeLesson.hints.length && (
+                    {hintsOpen < (activeDrill ? 1 : activeLesson.hints.length) && (
                       <button
                         onClick={() => setHintsOpen((h) => h + 1)}
                         className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-soft hover:text-ink-1 transition"
@@ -329,7 +416,7 @@ export const GitWorkbench: React.FC<GitWorkbenchProps> = ({
                         Need a hint?
                       </button>
                     )}
-                    {activeLesson.hints.slice(0, hintsOpen).map((hint, idx) => (
+                    {(activeDrill ? [activeDrill.hint] : activeLesson.hints).slice(0, hintsOpen).map((hint, idx) => (
                       <div
                         key={idx}
                         className="rounded-xl bg-accent-muted/50 border border-accent/20 px-4 py-2.5 text-[13px] text-ink-2"

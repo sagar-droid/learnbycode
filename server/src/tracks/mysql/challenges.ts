@@ -46,6 +46,32 @@ export const mysqlChallenges: Challenge[] = [
         text: 'Think of a table as a single spreadsheet tab: `FROM products` opens the tab, and `SELECT *` shows every column and every row on it.',
       },
     },
+    practice: [
+      {
+        id: 'basics-select-all-p1',
+        title: 'Inspect the Customers Table',
+        difficulty: 'Warm-up',
+        prompt: 'Show **every column and row** from the `customers` table to see what customer data ShopPulse stores.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT * FROM customers;`,
+        expectedQuery: `SELECT * FROM customers;`,
+        hint: 'Swap `orders` for `customers` after `FROM`.',
+        takeaway: 'Replacing only the table name after `FROM` lets you inspect any table in the database in seconds.',
+        assertion: { mode: 'rows', orderMatters: false },
+      },
+      {
+        id: 'basics-select-all-p2',
+        title: 'Peek at Team Departments',
+        difficulty: 'Practice',
+        prompt: 'Write a query from scratch to return **every column and row** from the `departments` table.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT * FROM departments;`,
+        expectedQuery: `SELECT * FROM departments;`,
+        hint: 'Use `SELECT * FROM departments;` and end with a semicolon.',
+        takeaway: 'Quick `SELECT *` checks reveal row counts, IDs, and column names before you write joins or filters.',
+        assertion: { mode: 'rows', orderMatters: false },
+      },
+    ],
     solutionSql: `SELECT * FROM products;`,
     expectedQuery: `SELECT * FROM products;`,
     hints: [
@@ -100,6 +126,32 @@ export const mysqlChallenges: Challenge[] = [
         text: 'Forgetting the comma between two column names is valid SQL — MySQL treats the second word as an **alias** for the first column and silently drops the second column!',
       },
     },
+    practice: [
+      {
+        id: 'basics-pick-columns-p1',
+        title: 'Customer Contact Directory',
+        difficulty: 'Warm-up',
+        prompt: 'Select only `full_name` and `email` from the `customers` table.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT full_name, email FROM customers;`,
+        expectedQuery: `SELECT full_name, email FROM customers;`,
+        hint: 'Replace `*` with `full_name, email` (remember the comma between them!).',
+        takeaway: 'Explicitly listing columns returns only the fields your screen needs and avoids missing-comma alias mistakes.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['full_name', 'email'] },
+      },
+      {
+        id: 'basics-pick-columns-p2',
+        title: 'Employee Salary Snapshot',
+        difficulty: 'Practice',
+        prompt: 'From `employees`, return three columns in exact order: `full_name`, `role_title`, and `salary`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT full_name, role_title, salary FROM employees;`,
+        expectedQuery: `SELECT full_name, role_title, salary FROM employees;`,
+        hint: 'Separate all three column names with commas right after `SELECT`.',
+        takeaway: 'Columns appear in your output in the exact left-to-right order you list them after `SELECT`.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['full_name', 'role_title', 'salary'] },
+      },
+    ],
     solutionSql: `SELECT name, price FROM products;`,
     expectedQuery: `SELECT name, price FROM products;`,
     hints: [
@@ -155,6 +207,40 @@ export const mysqlChallenges: Challenge[] = [
         text: 'Both databases use single quotes for text and a single `=` for equality, but PostgreSQL compares text **case-sensitively** by default while MySQL\'s default collation ignores case.',
       },
     },
+    practice: [
+      {
+        id: 'basics-where-equals-p1',
+        title: 'Customers in the USA',
+        difficulty: 'Warm-up',
+        prompt: 'Show `full_name` and `email` for customers where `country` is `\'USA\'`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT full_name, email
+FROM customers
+WHERE country = 'USA';`,
+        expectedQuery: `SELECT full_name, email
+FROM customers
+WHERE country = 'USA';`,
+        hint: 'Wrap `USA` in single quotes: `WHERE country = \'USA\'`.',
+        takeaway: 'Text literals in `WHERE` must always be wrapped in single quotes so MySQL treats them as data instead of column names.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['full_name', 'email'] },
+      },
+      {
+        id: 'basics-where-equals-p2',
+        title: 'Open Support Tickets',
+        difficulty: 'Practice',
+        prompt: 'Find all `support_tickets` with `status` equal to `\'open\'`. Return `id`, `subject`, and `priority`.',
+        starterSql: `SELECT * FROM support_tickets;`,
+        solutionSql: `SELECT id, subject, priority
+FROM support_tickets
+WHERE status = 'open';`,
+        expectedQuery: `SELECT id, subject, priority
+FROM support_tickets
+WHERE status = 'open';`,
+        hint: 'Filter with `WHERE status = \'open\'` after `FROM support_tickets`.',
+        takeaway: 'Combining explicit column selection with `WHERE` lets you build focused operational queues cleanly.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'subject', 'priority'] },
+      },
+    ],
     solutionSql: `SELECT order_code, status, total_amount
 FROM orders
 WHERE status = 'shipped';`,
@@ -214,6 +300,40 @@ WHERE status = 'shipped';`,
         text: 'Off-by-one bugs usually happen right at the boundary. Always ask: should an item priced at exactly `300.00` pass the filter or not?',
       },
     },
+    practice: [
+      {
+        id: 'basics-where-numbers-p1',
+        title: 'Low-Stock Inventory Alert',
+        difficulty: 'Warm-up',
+        prompt: 'Find products whose `stock` is **less than `30`**. Return `name` and `stock`.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT name, stock
+FROM products
+WHERE stock < 30;`,
+        expectedQuery: `SELECT name, stock
+FROM products
+WHERE stock < 30;`,
+        hint: 'Use `< 30` with no quotes around `30`.',
+        takeaway: 'Numeric comparisons like `<` compare stored numbers directly without needing quotes.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['name', 'stock'] },
+      },
+      {
+        id: 'basics-where-numbers-p2',
+        title: 'High-Earning Staff Boundary Check',
+        difficulty: 'Practice',
+        prompt: 'Show `full_name` and `salary` from `employees` for anyone earning **`160000` or more** (inclusive!).',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT full_name, salary
+FROM employees
+WHERE salary >= 160000;`,
+        expectedQuery: `SELECT full_name, salary
+FROM employees
+WHERE salary >= 160000;`,
+        hint: 'Use `>=` instead of `>` so Ethan Wright (`160000.00`) is included.',
+        takeaway: 'Checking `>` vs `>=` at the boundary prevents subtle off-by-one bugs in threshold reports.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['full_name', 'salary'] },
+      },
+    ],
     solutionSql: `SELECT name, price
 FROM products
 WHERE price > 300;`,
@@ -273,6 +393,40 @@ WHERE price > 300;`,
         text: '`AND` acts like a series of locked doors: a row must unlock every single door to appear in your output. If any check is `FALSE` or `UNKNOWN`, the row is filtered out.',
       },
     },
+    practice: [
+      {
+        id: 'basics-and-filter-p1',
+        title: 'Active Budget Products',
+        difficulty: 'Warm-up',
+        prompt: 'Return `name`, `price`, and `stock` for `products` where `is_active = 1` **AND** `price < 150`.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT name, price, stock
+FROM products
+WHERE is_active = 1 AND price < 150;`,
+        expectedQuery: `SELECT name, price, stock
+FROM products
+WHERE is_active = 1 AND price < 150;`,
+        hint: 'Connect both numeric rules with `AND` in your `WHERE` clause.',
+        takeaway: 'Chaining rules with `AND` keeps only rows that pass every single condition simultaneously.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['name', 'price', 'stock'] },
+      },
+      {
+        id: 'basics-and-filter-p2',
+        title: 'Urgent Open Support Tickets',
+        difficulty: 'Practice',
+        prompt: 'Find `support_tickets` that are `status = \'open\'` **AND** `priority = \'high\'`. Show `id`, `customer_id`, and `subject`.',
+        starterSql: `SELECT * FROM support_tickets;`,
+        solutionSql: `SELECT id, customer_id, subject
+FROM support_tickets
+WHERE status = 'open' AND priority = 'high';`,
+        expectedQuery: `SELECT id, customer_id, subject
+FROM support_tickets
+WHERE status = 'open' AND priority = 'high';`,
+        hint: 'Both `\'open\'` and `\'high\'` are text literals, so wrap each in single quotes.',
+        takeaway: 'Multiple `AND` filters let support and ops queues pinpoint urgent rows without manual sifting.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'customer_id', 'subject'] },
+      },
+    ],
     solutionSql: `SELECT order_code, status, total_amount
 FROM orders
 WHERE status = 'paid' AND total_amount >= 500;`,
@@ -331,6 +485,44 @@ WHERE status = 'paid' AND total_amount >= 500;`,
         text: '`LIMIT` without `ORDER BY` returns whichever 3 rows MySQL happens to read first — not the cheapest or newest. Always pair `LIMIT` with `ORDER BY`.',
       },
     },
+    practice: [
+      {
+        id: 'basics-order-limit-p1',
+        title: 'Three Lowest-Stock Products',
+        difficulty: 'Warm-up',
+        prompt: 'Return `name` and `stock` for the **3 products with the lowest stock** (lowest first).',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT name, stock
+FROM products
+ORDER BY stock ASC
+LIMIT 3;`,
+        expectedQuery: `SELECT name, stock
+FROM products
+ORDER BY stock ASC
+LIMIT 3;`,
+        hint: 'Use `ORDER BY stock ASC` followed by `LIMIT 3`.',
+        takeaway: 'Always pair `LIMIT` with `ORDER BY` (`ASC` for lowest first, `DESC` for highest first) so your top-N results are deterministic.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['name', 'stock'] },
+      },
+      {
+        id: 'basics-order-limit-p2',
+        title: 'Five Most Recent Orders',
+        difficulty: 'Practice',
+        prompt: 'Show `order_code`, `total_amount`, and `created_at` for the **5 newest orders** (`created_at DESC`).',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT order_code, total_amount, created_at
+FROM orders
+ORDER BY created_at DESC
+LIMIT 5;`,
+        expectedQuery: `SELECT order_code, total_amount, created_at
+FROM orders
+ORDER BY created_at DESC
+LIMIT 5;`,
+        hint: 'Sorting a `DATETIME` column with `DESC` puts the latest timestamps at the top.',
+        takeaway: 'Sorting by timestamp descending with `LIMIT` is the core pattern behind every recent-activity feed.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_code', 'total_amount', 'created_at'] },
+      },
+    ],
     solutionSql: `SELECT name, price
 FROM products
 ORDER BY price DESC
@@ -392,6 +584,40 @@ LIMIT 3;`,
         text: 'Putting `DISTINCT` before two columns deduplicates **pairs**, so `USA` still repeats for every customer with a different name. To summarize per country, use `GROUP BY country`.',
       },
     },
+    practice: [
+      {
+        id: 'basics-distinct-p1',
+        title: 'Unique Order Statuses',
+        difficulty: 'Warm-up',
+        prompt: 'List every unique `status` found in `orders`, sorted alphabetically.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT DISTINCT status
+FROM orders
+ORDER BY status;`,
+        expectedQuery: `SELECT DISTINCT status
+FROM orders
+ORDER BY status;`,
+        hint: 'Put `DISTINCT` right after `SELECT`, before `status`.',
+        takeaway: '`SELECT DISTINCT` is the fastest way to discover all values currently stored in a column.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['status'] },
+      },
+      {
+        id: 'basics-distinct-p2',
+        title: 'Unique Tenant & Status Pairs',
+        difficulty: 'Practice',
+        prompt: 'List every unique `(tenant_id, status)` combination in `orders`, sorted by `tenant_id, status`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT DISTINCT tenant_id, status
+FROM orders
+ORDER BY tenant_id, status;`,
+        expectedQuery: `SELECT DISTINCT tenant_id, status
+FROM orders
+ORDER BY tenant_id, status;`,
+        hint: 'Write `SELECT DISTINCT tenant_id, status` — `DISTINCT` deduplicates the pair together.',
+        takeaway: '`DISTINCT` applies across all selected columns combined, returning each unique tuple only once.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['tenant_id', 'status'] },
+      },
+    ],
     solutionSql: `SELECT DISTINCT country
 FROM customers
 ORDER BY country;`,
@@ -451,6 +677,48 @@ ORDER BY country;`,
         text: 'Aggregates work like a funnel: many detailed rows enter from `FROM` / `WHERE`, and one summary row comes out of `SELECT`.',
       },
     },
+    practice: [
+      {
+        id: 'basics-count-sum-p1',
+        title: 'Active Product Catalog KPIs',
+        difficulty: 'Warm-up',
+        prompt: 'From `products`, return `active_count` and `total_stock` for rows where `is_active = 1`.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT
+  COUNT(*) AS active_count,
+  SUM(stock) AS total_stock
+FROM products
+WHERE is_active = 1;`,
+        expectedQuery: `SELECT
+  COUNT(*) AS active_count,
+  SUM(stock) AS total_stock
+FROM products
+WHERE is_active = 1;`,
+        hint: 'Use `COUNT(*) AS active_count` and `SUM(stock) AS total_stock` with `WHERE is_active = 1`.',
+        takeaway: 'Filtering with `WHERE` before `COUNT(*)` and `SUM()` turns any subset of rows into a live KPI summary.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['active_count', 'total_stock'] },
+      },
+      {
+        id: 'basics-count-sum-p2',
+        title: 'Discounted Order Summary',
+        difficulty: 'Practice',
+        prompt: 'Return `discounted_orders` and `total_discounts` from `orders` where `discount_amount > 0`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT
+  COUNT(*) AS discounted_orders,
+  SUM(discount_amount) AS total_discounts
+FROM orders
+WHERE discount_amount > 0;`,
+        expectedQuery: `SELECT
+  COUNT(*) AS discounted_orders,
+  SUM(discount_amount) AS total_discounts
+FROM orders
+WHERE discount_amount > 0;`,
+        hint: 'Filter `WHERE discount_amount > 0` first so only discounted orders are counted and summed.',
+        takeaway: 'Pair `COUNT(*)` with `SUM()` and descriptive `AS` aliases to report both volume and dollar impact together.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['discounted_orders', 'total_discounts'] },
+      },
+    ],
     solutionSql: `SELECT
   COUNT(*) AS order_count,
   SUM(total_amount) AS total_revenue
@@ -514,6 +782,64 @@ ORDER BY net_total DESC;`,
         text: 'MySQL lets you reuse a `SELECT` alias in `GROUP BY` and `HAVING` as a convenience extension, but **never** in `WHERE`. For portable SQL that works everywhere, only rely on aliases in `ORDER BY`.',
       },
     },
+    practice: [
+      {
+        id: 'exec-order-alias-p1',
+        title: 'Filter Inventory Value Without Alias Error',
+        difficulty: 'Warm-up',
+        prompt: 'Find `products` whose inventory value (`price * stock`, aliased as `inventory_value`) is **over `20000`**. Return `name` and `inventory_value`, ordered by `inventory_value DESC`.',
+        starterSql: `SELECT * FROM products;`,
+        buggySql: `SELECT name, price * stock AS inventory_value
+FROM products
+WHERE inventory_value > 20000
+ORDER BY inventory_value DESC;`,
+        solutionSql: `SELECT name, price * stock AS inventory_value
+FROM products
+WHERE price * stock > 20000
+ORDER BY inventory_value DESC;`,
+        expectedQuery: `SELECT name, price * stock AS inventory_value
+FROM products
+WHERE price * stock > 20000
+ORDER BY inventory_value DESC;`,
+        hint: 'Repeat `price * stock > 20000` in `WHERE`, and keep `inventory_value` in `ORDER BY`.',
+        takeaway: '`WHERE` executes before `SELECT`, so calculated aliases cannot be referenced in `WHERE` — only in `ORDER BY`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['name', 'inventory_value'] },
+      },
+      {
+        id: 'exec-order-alias-p2',
+        title: 'Clean Up with a CTE Alias',
+        difficulty: 'Deep dive',
+        prompt: 'Return `order_code`, `total_amount`, `discount_amount`, and `net_amount` (`total_amount - discount_amount`) for **all orders** with `net_amount >= 1000`, using a **CTE** so you write the formula once. Sort by `net_amount DESC`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `WITH order_nets AS (
+  SELECT
+    order_code,
+    total_amount,
+    discount_amount,
+    total_amount - discount_amount AS net_amount
+  FROM orders
+)
+SELECT order_code, total_amount, discount_amount, net_amount
+FROM order_nets
+WHERE net_amount >= 1000
+ORDER BY net_amount DESC;`,
+        expectedQuery: `WITH order_nets AS (
+  SELECT
+    order_code,
+    total_amount,
+    discount_amount,
+    total_amount - discount_amount AS net_amount
+  FROM orders
+)
+SELECT order_code, total_amount, discount_amount, net_amount
+FROM order_nets
+WHERE net_amount >= 1000
+ORDER BY net_amount DESC;`,
+        hint: 'Compute `total_amount - discount_amount AS net_amount` inside `WITH order_nets AS (...)`, then filter `WHERE net_amount >= 1000` outside.',
+        takeaway: 'A CTE lets you name a calculated expression once and filter on it cleanly in the outer `WHERE` without repeating the math.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_code', 'total_amount', 'discount_amount', 'net_amount'] },
+      },
+    ],
     solutionSql: `SELECT order_code, total_amount - discount_amount AS net_total
 FROM orders
 WHERE status = 'paid' AND (total_amount - discount_amount) > 500
@@ -572,6 +898,48 @@ ORDER BY id;`,
         text: '`IS NULL` and `IS NOT NULL` work identically everywhere. For null-safe column-to-column equality, MySQL provides the compact `<=>` operator ("spaceship" operator).',
       },
     },
+    practice: [
+      {
+        id: 'null-equals-trap-p1',
+        title: 'Find Unrated Products',
+        difficulty: 'Warm-up',
+        prompt: 'Return `id` and `name` for `products` whose `rating` is missing (`NULL`), sorted by `id`.',
+        starterSql: `SELECT * FROM products;`,
+        buggySql: `SELECT id, name
+FROM products
+WHERE rating = NULL
+ORDER BY id;`,
+        solutionSql: `SELECT id, name
+FROM products
+WHERE rating IS NULL
+ORDER BY id;`,
+        expectedQuery: `SELECT id, name
+FROM products
+WHERE rating IS NULL
+ORDER BY id;`,
+        hint: 'Replace `rating = NULL` with `rating IS NULL`.',
+        takeaway: 'Always test missing values with `IS NULL`, because `= NULL` evaluates to `UNKNOWN` and silently drops every row.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name'] },
+      },
+      {
+        id: 'null-equals-trap-p2',
+        title: 'Top-Level Root Categories',
+        difficulty: 'Practice',
+        prompt: 'Return `id` and `name` for top-level `categories` that have **no parent** (`parent_id` is `NULL`), sorted by `id`.',
+        starterSql: `SELECT * FROM categories;`,
+        solutionSql: `SELECT id, name
+FROM categories
+WHERE parent_id IS NULL
+ORDER BY id;`,
+        expectedQuery: `SELECT id, name
+FROM categories
+WHERE parent_id IS NULL
+ORDER BY id;`,
+        hint: 'Root rows in a tree table are identified by `WHERE parent_id IS NULL`.',
+        takeaway: '`IS NULL` is the reliable way to find root nodes in parent-child tables like `categories` and `employees`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name'] },
+      },
+    ],
     solutionSql: `SELECT id, full_name, email
 FROM customers
 WHERE phone IS NULL
@@ -627,6 +995,52 @@ ORDER BY id;`,
         text: '`NULLIF(a, b)` returns `NULL` when `a = b`, letting you collapse `NULL` and blank strings into one check. You still need a separate check for literal `\'NULL\'`.',
       },
     },
+    practice: [
+      {
+        id: 'empty-vs-null-p1',
+        title: 'Customers With Valid Referral Codes',
+        difficulty: 'Practice',
+        prompt: 'Return `id`, `full_name`, and `referral_code` for customers who **DO** have a real referral code (exclude `NULL`, `\'\'`, and literal `\'NULL\'`). Sort by `id`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT id, full_name, referral_code
+FROM customers
+WHERE referral_code IS NOT NULL
+  AND TRIM(referral_code) <> ''
+  AND UPPER(TRIM(referral_code)) <> 'NULL'
+ORDER BY id;`,
+        expectedQuery: `SELECT id, full_name, referral_code
+FROM customers
+WHERE referral_code IS NOT NULL
+  AND TRIM(referral_code) <> ''
+  AND UPPER(TRIM(referral_code)) <> 'NULL'
+ORDER BY id;`,
+        hint: 'Check `IS NOT NULL`, `TRIM(referral_code) <> \'\'`, and `UPPER(TRIM(referral_code)) <> \'NULL\'` with `AND`.',
+        takeaway: 'Flipping a dirty-data check requires `AND` across every exclusion so neither blank strings nor literal `\'NULL\'` sneak through.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'referral_code'] },
+      },
+      {
+        id: 'empty-vs-null-p2',
+        title: 'Normalize Dirty Values with NULLIF',
+        difficulty: 'Deep dive',
+        prompt: 'Return `id`, `full_name`, and a cleaned `clean_phone` column from `customers` using `COALESCE(NULLIF(TRIM(phone), \'\'), \'Missing\')`. Sort by `id`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT
+  id,
+  full_name,
+  COALESCE(NULLIF(TRIM(phone), ''), 'Missing') AS clean_phone
+FROM customers
+ORDER BY id;`,
+        expectedQuery: `SELECT
+  id,
+  full_name,
+  COALESCE(NULLIF(TRIM(phone), ''), 'Missing') AS clean_phone
+FROM customers
+ORDER BY id;`,
+        hint: 'Nest `NULLIF(TRIM(phone), \'\')` inside `COALESCE(..., \'Missing\')`.',
+        takeaway: 'Combining `NULLIF` and `COALESCE` collapses both `NULL` and empty/whitespace strings into one clean fallback label.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'clean_phone'] },
+      },
+    ],
     solutionSql: `SELECT id, full_name, referral_code
 FROM customers
 WHERE referral_code IS NULL
@@ -688,6 +1102,48 @@ ORDER BY order_code;`,
         text: 'Never rely on mental precedence for authorization filters like `tenant_id` or `user_id`. Using `IN (...)` or explicit parentheses eliminates an entire class of data-leak bugs.',
       },
     },
+    practice: [
+      {
+        id: 'and-or-precedence-p1',
+        title: 'Tenant 2 Paid or Shipped Orders',
+        difficulty: 'Warm-up',
+        prompt: 'Return `order_code`, `tenant_id`, and `status` for **Tenant 2** orders that are `\'paid\'` or `\'shipped\'`, sorted by `order_code`. Do **not** leak Tenant 1 rows!',
+        starterSql: `SELECT * FROM orders;`,
+        buggySql: `SELECT order_code, tenant_id, status
+FROM orders
+WHERE tenant_id = 2 AND status = 'paid' OR status = 'shipped'
+ORDER BY order_code;`,
+        solutionSql: `SELECT order_code, tenant_id, status
+FROM orders
+WHERE tenant_id = 2 AND (status = 'paid' OR status = 'shipped')
+ORDER BY order_code;`,
+        expectedQuery: `SELECT order_code, tenant_id, status
+FROM orders
+WHERE tenant_id = 2 AND (status = 'paid' OR status = 'shipped')
+ORDER BY order_code;`,
+        hint: 'Wrap the `OR` clause in parentheses or replace it with `status IN (\'paid\', \'shipped\')`.',
+        takeaway: 'Always group `OR` conditions in parentheses (or use `IN (...)`) beside `tenant_id` filters so data never leaks across tenants.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_code', 'tenant_id', 'status'] },
+      },
+      {
+        id: 'and-or-precedence-p2',
+        title: 'High-Priority or Escalated Open Tickets',
+        difficulty: 'Practice',
+        prompt: 'Find `support_tickets` that are `status = \'open\'` **AND** have `priority` of either `\'medium\'` or `\'high\'`. Return `id`, `priority`, `status`, and `subject`, sorted by `id`.',
+        starterSql: `SELECT * FROM support_tickets;`,
+        solutionSql: `SELECT id, priority, status, subject
+FROM support_tickets
+WHERE status = 'open' AND priority IN ('medium', 'high')
+ORDER BY id;`,
+        expectedQuery: `SELECT id, priority, status, subject
+FROM support_tickets
+WHERE status = 'open' AND priority IN ('medium', 'high')
+ORDER BY id;`,
+        hint: 'Use `priority IN (\'medium\', \'high\')` so `status = \'open\'` applies to both priorities.',
+        takeaway: '`IN (...)` is both shorter and immune to `AND`/`OR` precedence bugs when matching one column against multiple values.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'priority', 'status', 'subject'] },
+      },
+    ],
     solutionSql: `SELECT order_code, tenant_id, status
 FROM orders
 WHERE tenant_id = 1 AND status IN ('paid', 'pending')
@@ -749,6 +1205,48 @@ ORDER BY created_at;`,
         text: 'Avoid fixing this with `WHERE DATE(created_at) BETWEEN ...` — wrapping `created_at` in `DATE()` prevents MySQL from using an index on `created_at`!',
       },
     },
+    practice: [
+      {
+        id: 'between-datetime-bug-p1',
+        title: 'Full Month of February 2026 Orders',
+        difficulty: 'Warm-up',
+        prompt: 'Using a **half-open range** (`>=` and `<`), return `order_code`, `total_amount`, and `created_at` for all orders placed in **February 2026**, sorted by `created_at, id`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT order_code, total_amount, created_at
+FROM orders
+WHERE created_at >= '2026-02-01' AND created_at < '2026-03-01'
+ORDER BY created_at, id;`,
+        expectedQuery: `SELECT order_code, total_amount, created_at
+FROM orders
+WHERE created_at >= '2026-02-01' AND created_at < '2026-03-01'
+ORDER BY created_at, id;`,
+        hint: 'Start at `\'2026-02-01\'` (`>=`) and stop strictly before `\'2026-03-01\'` (`<`).',
+        takeaway: 'Half-open ranges automatically handle 28-, 29-, 30-, and 31-day months without ever missing the final day.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_code', 'total_amount', 'created_at'] },
+      },
+      {
+        id: 'between-datetime-bug-p2',
+        title: 'Capture All of January 31st',
+        difficulty: 'Practice',
+        prompt: 'Return `order_code`, `total_amount`, and `created_at` for orders created on the **single day `2026-01-31`**, without wrapping `created_at` in `DATE()`. Sort by `created_at`.',
+        starterSql: `SELECT * FROM orders;`,
+        buggySql: `SELECT order_code, total_amount, created_at
+FROM orders
+WHERE created_at BETWEEN '2026-01-31' AND '2026-01-31'
+ORDER BY created_at;`,
+        solutionSql: `SELECT order_code, total_amount, created_at
+FROM orders
+WHERE created_at >= '2026-01-31' AND created_at < '2026-02-01'
+ORDER BY created_at;`,
+        expectedQuery: `SELECT order_code, total_amount, created_at
+FROM orders
+WHERE created_at >= '2026-01-31' AND created_at < '2026-02-01'
+ORDER BY created_at;`,
+        hint: 'Use `created_at >= \'2026-01-31\' AND created_at < \'2026-02-01\'` to include 15:45 and 23:55.',
+        takeaway: 'Single-day `DATETIME` filters must span from `00:00:00` of that day to `< 00:00:00` of the next day to stay both accurate and index-friendly.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_code', 'total_amount', 'created_at'] },
+      },
+    ],
     solutionSql: `SELECT order_code, total_amount, created_at
 FROM orders
 WHERE created_at >= '2026-01-01' AND created_at < '2026-02-01'
@@ -805,6 +1303,43 @@ WHERE order_code = 0;`,
         text: 'PostgreSQL refuses to guess between text and numbers and fails loudly. In MySQL, silent coercion can both return wrong rows **and** kill index performance.',
       },
     },
+    practice: [
+      {
+        id: 'implicit-type-cast-p1',
+        title: 'Quote Numeric-Looking Order Codes',
+        difficulty: 'Warm-up',
+        prompt: 'Fix the lookup for `order_code = 42` so it compares string-to-string cleanly and finds `\'0042\'`. Return `id`, `order_code`, and `total_amount`.',
+        starterSql: `SELECT * FROM orders;`,
+        buggySql: `SELECT id, order_code, total_amount
+FROM orders
+WHERE order_code = 42;`,
+        solutionSql: `SELECT id, order_code, total_amount
+FROM orders
+WHERE order_code = '0042';`,
+        expectedQuery: `SELECT id, order_code, total_amount
+FROM orders
+WHERE order_code = '0042';`,
+        hint: 'Compare `VARCHAR` columns to exact quoted strings (`\'0042\'`) — not bare integers (`42`).',
+        takeaway: 'Bare integer comparisons on `VARCHAR` columns trigger implicit casting, leading-zero surprises, and index disabling.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'order_code', 'total_amount'] },
+      },
+      {
+        id: 'implicit-type-cast-p2',
+        title: 'Exact Text Lookup on VIP-0',
+        difficulty: 'Practice',
+        prompt: 'Find only the order whose `order_code` is literally `\'VIP-0\'` (return `id`, `order_code`, `customer_id`, `total_amount`).',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT id, order_code, customer_id, total_amount
+FROM orders
+WHERE order_code = 'VIP-0';`,
+        expectedQuery: `SELECT id, order_code, customer_id, total_amount
+FROM orders
+WHERE order_code = 'VIP-0';`,
+        hint: 'Wrap `VIP-0` in single quotes: `WHERE order_code = \'VIP-0\'`.',
+        takeaway: 'Matching literal types to the column type prevents MySQL warning 1292 and lets InnoDB seek directly in a B+Tree index.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'order_code', 'customer_id', 'total_amount'] },
+      },
+    ],
     solutionSql: `SELECT id, order_code, total_amount
 FROM orders
 WHERE order_code = '0042';`,
@@ -857,6 +1392,46 @@ WHERE order_code = '0042';`,
         text: 'This is the exact mirror image of PostgreSQL! Postgres defaults to **case-sensitive** comparisons (so you opt *into* ignoring case with `ILIKE`), while MySQL defaults to **case-insensitive** (so you opt *into* exact case with `_bin` collation).',
       },
     },
+    practice: [
+      {
+        id: 'collation-case-sensitivity-p1',
+        title: 'Exact Lowercase Email Lookup',
+        difficulty: 'Warm-up',
+        prompt: 'Return `id`, `full_name`, and `email` for **only** the lowercase `\'alice@shoppulse.io\'` row (excluding `\'ALICE@SHOPPULSE.IO\'`).',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT id, full_name, email
+FROM customers
+WHERE email COLLATE utf8mb4_0900_bin = 'alice@shoppulse.io';`,
+        expectedQuery: `SELECT id, full_name, email
+FROM customers
+WHERE email COLLATE utf8mb4_0900_bin = 'alice@shoppulse.io';`,
+        hint: 'Use `COLLATE utf8mb4_0900_bin` (or `utf8mb4_bin`) to override MySQL\'s case-insensitive default.',
+        takeaway: '`utf8mb4_0900_bin` enforces exact byte-level case sensitivity when checking emails, slugs, or tokens in MySQL 8.4.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'full_name', 'email'] },
+      },
+      {
+        id: 'collation-case-sensitivity-p2',
+        title: 'Spot Case-Insensitive Duplicate Emails',
+        difficulty: 'Deep dive',
+        prompt: 'Find any normalized lowercase email (`LOWER(email)`) that appears **more than once** in `customers`. Return `normalized_email` and `dup_count`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT
+  LOWER(email) AS normalized_email,
+  COUNT(*) AS dup_count
+FROM customers
+GROUP BY LOWER(email)
+HAVING COUNT(*) > 1;`,
+        expectedQuery: `SELECT
+  LOWER(email) AS normalized_email,
+  COUNT(*) AS dup_count
+FROM customers
+GROUP BY LOWER(email)
+HAVING COUNT(*) > 1;`,
+        hint: 'Group by `LOWER(email)` and keep groups with `HAVING COUNT(*) > 1`.',
+        takeaway: 'Grouping by `LOWER(email)` catches mixed-case duplicate accounts reliably across both MySQL and PostgreSQL.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['normalized_email', 'dup_count'] },
+      },
+    ],
     solutionSql: `SELECT id, full_name, email
 FROM customers
 WHERE email COLLATE utf8mb4_bin = 'ALICE@SHOPPULSE.IO';`,
@@ -911,6 +1486,43 @@ WHERE code LIKE '%100%_off%';`,
         text: 'Both forms mean the exact same thing to the `LIKE` engine, and `ESCAPE \'!\'` works identically in MySQL and PostgreSQL without backslash headaches.',
       },
     },
+    practice: [
+      {
+        id: 'like-escape-wildcards-p1',
+        title: 'Escape the Underscore in SUMMER_2026',
+        difficulty: 'Warm-up',
+        prompt: 'Find **only** the `promo_codes` row whose `code` contains a literal underscore (`_`) between `SUMMER` and `2026`, excluding decoy `SUMMERX2026`. Return `code` and `description`.',
+        starterSql: `SELECT * FROM promo_codes;`,
+        buggySql: `SELECT code, description
+FROM promo_codes
+WHERE code LIKE 'SUMMER_2026';`,
+        solutionSql: `SELECT code, description
+FROM promo_codes
+WHERE code LIKE 'SUMMER!_2026' ESCAPE '!';`,
+        expectedQuery: `SELECT code, description
+FROM promo_codes
+WHERE code LIKE 'SUMMER!_2026' ESCAPE '!';`,
+        hint: 'Use `ESCAPE \'!\'` and write `!_` so the underscore matches only a literal `_`.',
+        takeaway: 'In `LIKE`, an unescaped `_` matches any single character — always escape it when searching for real underscores.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['code', 'description'] },
+      },
+      {
+        id: 'like-escape-wildcards-p2',
+        title: 'Find All Codes Containing a Literal Percent',
+        difficulty: 'Practice',
+        prompt: 'Return `code` and `discount_pct` from `promo_codes` for rows whose `code` contains a **literal `%` character**.',
+        starterSql: `SELECT * FROM promo_codes;`,
+        solutionSql: `SELECT code, discount_pct
+FROM promo_codes
+WHERE code LIKE '%!%%' ESCAPE '!';`,
+        expectedQuery: `SELECT code, discount_pct
+FROM promo_codes
+WHERE code LIKE '%!%%' ESCAPE '!';`,
+        hint: 'Outer `%` signs remain wildcards, while `!%` matches one literal `%`: `\'%!%%\' ESCAPE \'!\'`.',
+        takeaway: 'A custom escape character like `!` lets you mix wildcard `%` and literal `!%` cleanly in the same pattern.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['code', 'discount_pct'] },
+      },
+    ],
     solutionSql: `SELECT code, description
 FROM promo_codes
 WHERE code LIKE '%100\\%\\_off%' ESCAPE '\\\\';`,
@@ -971,6 +1583,57 @@ ORDER BY total_spent DESC;`,
         text: 'If a condition does not mention an aggregate function (`SUM`, `COUNT`, `AVG`, `MIN`, `MAX`), it almost always belongs in `WHERE`.',
       },
     },
+    practice: [
+      {
+        id: 'where-vs-having-p1',
+        title: 'Customers With Multiple Paid Orders',
+        difficulty: 'Warm-up',
+        prompt: 'From `orders`, find `customer_id` and `paid_orders` for customers with **at least 2 `\'paid\'` orders**. Sort by `paid_orders DESC, customer_id ASC`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT customer_id, COUNT(*) AS paid_orders
+FROM orders
+WHERE status = 'paid'
+GROUP BY customer_id
+HAVING COUNT(*) >= 2
+ORDER BY paid_orders DESC, customer_id ASC;`,
+        expectedQuery: `SELECT customer_id, COUNT(*) AS paid_orders
+FROM orders
+WHERE status = 'paid'
+GROUP BY customer_id
+HAVING COUNT(*) >= 2
+ORDER BY paid_orders DESC, customer_id ASC;`,
+        hint: 'Keep `status = \'paid\'` in `WHERE`, and put `COUNT(*) >= 2` in `HAVING`.',
+        takeaway: 'Filter individual rows in `WHERE` before grouping, then filter group counts in `HAVING`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['customer_id', 'paid_orders'] },
+      },
+      {
+        id: 'where-vs-having-p2',
+        title: 'High-Payroll Departments',
+        difficulty: 'Practice',
+        prompt: 'From `employees` (excluding rows where `dept_id IS NULL`), return `dept_id`, `headcount`, and `total_payroll` for departments whose total salary exceeds `480000`. Sort by `total_payroll DESC`.',
+        starterSql: `SELECT * FROM employees;`,
+        buggySql: `SELECT dept_id, COUNT(*) AS headcount, SUM(salary) AS total_payroll
+FROM employees
+WHERE dept_id IS NOT NULL AND SUM(salary) > 480000
+GROUP BY dept_id
+ORDER BY total_payroll DESC;`,
+        solutionSql: `SELECT dept_id, COUNT(*) AS headcount, SUM(salary) AS total_payroll
+FROM employees
+WHERE dept_id IS NOT NULL
+GROUP BY dept_id
+HAVING SUM(salary) > 480000
+ORDER BY total_payroll DESC;`,
+        expectedQuery: `SELECT dept_id, COUNT(*) AS headcount, SUM(salary) AS total_payroll
+FROM employees
+WHERE dept_id IS NOT NULL
+GROUP BY dept_id
+HAVING SUM(salary) > 480000
+ORDER BY total_payroll DESC;`,
+        hint: 'Move `SUM(salary) > 480000` into `HAVING` right after `GROUP BY dept_id`.',
+        takeaway: 'Keeping `dept_id IS NOT NULL` in `WHERE` drops unassigned rows early while `HAVING` safely filters the summed payroll.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['dept_id', 'headcount', 'total_payroll'] },
+      },
+    ],
     solutionSql: `SELECT customer_id, COUNT(*) AS order_count, SUM(total_amount) AS total_spent
 FROM orders
 WHERE status = 'paid'
@@ -1033,6 +1696,83 @@ ORDER BY customer_id;`,
         text: 'The CTE + `ROW_NUMBER()` pattern works identically in MySQL 8.4 **and** PostgreSQL 17. PostgreSQL also offers `DISTINCT ON` as a shorter syntax for the exact same task.',
       },
     },
+    practice: [
+      {
+        id: 'only-full-group-by-p1',
+        title: 'Highest-Paid Employee Per Department',
+        difficulty: 'Practice',
+        prompt: 'Without disabling `ONLY_FULL_GROUP_BY`, return each assigned department\'s single highest-paid employee: `dept_id`, `full_name`, and `salary` (exclude `dept_id IS NULL`, break ties by `id ASC`). Sort by `dept_id ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        buggySql: `SELECT dept_id, full_name, salary
+FROM employees
+WHERE dept_id IS NOT NULL
+GROUP BY dept_id
+ORDER BY dept_id;`,
+        solutionSql: `WITH ranked AS (
+  SELECT
+    dept_id,
+    full_name,
+    salary,
+    ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC, id ASC) AS rn
+  FROM employees
+  WHERE dept_id IS NOT NULL
+)
+SELECT dept_id, full_name, salary
+FROM ranked
+WHERE rn = 1
+ORDER BY dept_id;`,
+        expectedQuery: `WITH ranked AS (
+  SELECT
+    dept_id,
+    full_name,
+    salary,
+    ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC, id ASC) AS rn
+  FROM employees
+  WHERE dept_id IS NOT NULL
+)
+SELECT dept_id, full_name, salary
+FROM ranked
+WHERE rn = 1
+ORDER BY dept_id;`,
+        hint: 'Rank employees inside a CTE with `ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC, id ASC)` and select `WHERE rn = 1`.',
+        takeaway: 'Using `ROW_NUMBER()` inside a CTE fetches the whole winning row cleanly without ever triggering Error 1055.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['dept_id', 'full_name', 'salary'] },
+      },
+      {
+        id: 'only-full-group-by-p2',
+        title: 'Most Expensive Product Per Category',
+        difficulty: 'Deep dive',
+        prompt: 'Return `category_id`, `name`, and `price` for the **single most expensive** product in each `category_id` (break ties by `id ASC`). Sort by `category_id ASC`.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `WITH ranked_products AS (
+  SELECT
+    category_id,
+    name,
+    price,
+    ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC, id ASC) AS rn
+  FROM products
+)
+SELECT category_id, name, price
+FROM ranked_products
+WHERE rn = 1
+ORDER BY category_id;`,
+        expectedQuery: `WITH ranked_products AS (
+  SELECT
+    category_id,
+    name,
+    price,
+    ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC, id ASC) AS rn
+  FROM products
+)
+SELECT category_id, name, price
+FROM ranked_products
+WHERE rn = 1
+ORDER BY category_id;`,
+        hint: 'Partition by `category_id`, order by `price DESC, id ASC`, and keep only `rn = 1`.',
+        takeaway: 'Every "top row per group" problem uses the same portable CTE + `ROW_NUMBER()` skeleton.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['category_id', 'name', 'price'] },
+      },
+    ],
     solutionSql: `WITH ranked_orders AS (
   SELECT
     customer_id, order_code, total_amount, created_at,
@@ -1100,6 +1840,56 @@ ORDER BY customer_id;`,
         text: '`IFNULL(a, b)` is a MySQL-only shortcut for two-argument `COALESCE(a, b)`. Similarly, when combining strings per group, MySQL uses `GROUP_CONCAT()` where Postgres uses `STRING_AGG()` — both ignore `NULL`s.',
       },
     },
+    practice: [
+      {
+        id: 'count-avg-null-skew-p1',
+        title: 'Audit Missing Customer Contact Fields',
+        difficulty: 'Warm-up',
+        prompt: 'From `customers`, return one row showing `total_customers`, `with_phone` (`COUNT(phone)`), `with_referral` (`COUNT(referral_code)`), and `with_prefs` (`COUNT(preferences)`).',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT
+  COUNT(*) AS total_customers,
+  COUNT(phone) AS with_phone,
+  COUNT(referral_code) AS with_referral,
+  COUNT(preferences) AS with_prefs
+FROM customers;`,
+        expectedQuery: `SELECT
+  COUNT(*) AS total_customers,
+  COUNT(phone) AS with_phone,
+  COUNT(referral_code) AS with_referral,
+  COUNT(preferences) AS with_prefs
+FROM customers;`,
+        hint: 'Pass each column name inside `COUNT(col)` to count only its non-`NULL` entries.',
+        takeaway: 'Comparing `COUNT(*)` against `COUNT(column)` gives you an instant completeness audit for every nullable column.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['total_customers', 'with_phone', 'with_referral', 'with_prefs'] },
+      },
+      {
+        id: 'count-avg-null-skew-p2',
+        title: 'Compare Active vs All Product Ratings',
+        difficulty: 'Practice',
+        prompt: 'Group `products` by `is_active` and return `is_active`, `total_rows`, `rated_rows`, and `avg_rating` (rounded to 2 decimals). Sort by `is_active DESC`.',
+        starterSql: `SELECT * FROM products;`,
+        solutionSql: `SELECT
+  is_active,
+  COUNT(*) AS total_rows,
+  COUNT(rating) AS rated_rows,
+  ROUND(AVG(rating), 2) AS avg_rating
+FROM products
+GROUP BY is_active
+ORDER BY is_active DESC;`,
+        expectedQuery: `SELECT
+  is_active,
+  COUNT(*) AS total_rows,
+  COUNT(rating) AS rated_rows,
+  ROUND(AVG(rating), 2) AS avg_rating
+FROM products
+GROUP BY is_active
+ORDER BY is_active DESC;`,
+        hint: 'Notice what happens to `AVG(rating)` for the `is_active = 0` group where `rated_rows` is `0`!',
+        takeaway: 'When every row in a group has a `NULL` value, `COUNT(col)` returns `0` while `AVG(col)` returns `NULL`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['is_active', 'total_rows', 'rated_rows', 'avg_rating'] },
+      },
+    ],
     solutionSql: `SELECT
   COUNT(*) AS total_products,
   COUNT(rating) AS rated_products,
@@ -1161,6 +1951,58 @@ FROM products;`,
         text: 'MySQL 8.4 does not support Postgres\'s `FILTER (WHERE ...)` aggregate clause. `SUM(CASE WHEN ...)` is the portable standard — note `ELSE 0` returns `0` (not `NULL`) when a tenant has zero matching orders.',
       },
     },
+    practice: [
+      {
+        id: 'conditional-aggregation-p1',
+        title: 'Support Ticket Priority Pivot',
+        difficulty: 'Warm-up',
+        prompt: 'In one query over `support_tickets`, return `status`, `high_count`, `medium_count`, and `low_count` grouped by `status` (sorted by `status`).',
+        starterSql: `SELECT * FROM support_tickets;`,
+        solutionSql: `SELECT
+  status,
+  SUM(CASE WHEN priority = 'high' THEN 1 ELSE 0 END) AS high_count,
+  SUM(CASE WHEN priority = 'medium' THEN 1 ELSE 0 END) AS medium_count,
+  SUM(CASE WHEN priority = 'low' THEN 1 ELSE 0 END) AS low_count
+FROM support_tickets
+GROUP BY status
+ORDER BY status;`,
+        expectedQuery: `SELECT
+  status,
+  SUM(CASE WHEN priority = 'high' THEN 1 ELSE 0 END) AS high_count,
+  SUM(CASE WHEN priority = 'medium' THEN 1 ELSE 0 END) AS medium_count,
+  SUM(CASE WHEN priority = 'low' THEN 1 ELSE 0 END) AS low_count
+FROM support_tickets
+GROUP BY status
+ORDER BY status;`,
+        hint: 'Write one `SUM(CASE WHEN priority = ... THEN 1 ELSE 0 END)` expression per priority level.',
+        takeaway: '`SUM(CASE WHEN ... THEN 1 ELSE 0 END)` pivots multiple categories into columns in a single table scan.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['status', 'high_count', 'medium_count', 'low_count'] },
+      },
+      {
+        id: 'conditional-aggregation-p2',
+        title: 'Monthly Paid vs Shipped Revenue',
+        difficulty: 'Deep dive',
+        prompt: 'Group `orders` by `DATE_FORMAT(created_at, \'%Y-%m\') AS order_month` and return `order_month`, `paid_revenue`, and `shipped_revenue` (using `ELSE 0`). Sort by `order_month`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT
+  DATE_FORMAT(created_at, '%Y-%m') AS order_month,
+  SUM(CASE WHEN status = 'paid' THEN total_amount ELSE 0 END) AS paid_revenue,
+  SUM(CASE WHEN status = 'shipped' THEN total_amount ELSE 0 END) AS shipped_revenue
+FROM orders
+GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+ORDER BY order_month;`,
+        expectedQuery: `SELECT
+  DATE_FORMAT(created_at, '%Y-%m') AS order_month,
+  SUM(CASE WHEN status = 'paid' THEN total_amount ELSE 0 END) AS paid_revenue,
+  SUM(CASE WHEN status = 'shipped' THEN total_amount ELSE 0 END) AS shipped_revenue
+FROM orders
+GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+ORDER BY order_month;`,
+        hint: 'Put `total_amount` in the `THEN` branch and `0` in `ELSE`, grouped by `DATE_FORMAT(created_at, \'%Y-%m\')`.',
+        takeaway: 'Conditional sums let you compare multiple revenue statuses side-by-side per month with consistent single-scan math.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['order_month', 'paid_revenue', 'shipped_revenue'] },
+      },
+    ],
     solutionSql: `SELECT
   tenant_id,
   SUM(CASE WHEN status = 'paid' THEN 1 ELSE 0 END) AS paid_count,
@@ -1238,6 +2080,54 @@ ORDER BY c.id;`,
         text: 'Even after moving `o.status = \'paid\'` into `ON`, make sure you use `COUNT(o.id)` (not `COUNT(*)`) so customers with zero paid orders show `0`, not `1`.',
       },
     },
+    practice: [
+      {
+        id: 'left-join-where-trap-p1',
+        title: 'Keep All Customers With Open Ticket Count',
+        difficulty: 'Warm-up',
+        prompt: 'Return **all 10 customers** (`id`, `full_name`, `open_tickets`), counting only `support_tickets` where `status = \'open\'`. Fix the `WHERE` trap so customers with `0` open tickets stay visible! Sort by `id`.',
+        starterSql: `SELECT * FROM customers;`,
+        buggySql: `SELECT c.id, c.full_name, COUNT(t.id) AS open_tickets
+FROM customers c
+LEFT JOIN support_tickets t ON t.customer_id = c.id
+WHERE t.status = 'open'
+GROUP BY c.id, c.full_name
+ORDER BY c.id;`,
+        solutionSql: `SELECT c.id, c.full_name, COUNT(t.id) AS open_tickets
+FROM customers c
+LEFT JOIN support_tickets t ON t.customer_id = c.id AND t.status = 'open'
+GROUP BY c.id, c.full_name
+ORDER BY c.id;`,
+        expectedQuery: `SELECT c.id, c.full_name, COUNT(t.id) AS open_tickets
+FROM customers c
+LEFT JOIN support_tickets t ON t.customer_id = c.id AND t.status = 'open'
+GROUP BY c.id, c.full_name
+ORDER BY c.id;`,
+        hint: 'Move `t.status = \'open\'` from `WHERE` up into the `LEFT JOIN ... ON` clause.',
+        takeaway: 'Any right-table filter placed in `WHERE` turns a `LEFT JOIN` into an `INNER JOIN`; move it into `ON` to preserve unmatched rows.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'open_tickets'] },
+      },
+      {
+        id: 'left-join-where-trap-p2',
+        title: 'Find Customers With Zero Orders',
+        difficulty: 'Practice',
+        prompt: 'Use a `LEFT JOIN` anti-join (`WHERE o.id IS NULL`) to find customers who have **never placed an order**. Return `c.id`, `c.full_name`, and `c.email`, sorted by `c.id`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT c.id, c.full_name, c.email
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL
+ORDER BY c.id;`,
+        expectedQuery: `SELECT c.id, c.full_name, c.email
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id
+WHERE o.id IS NULL
+ORDER BY c.id;`,
+        hint: '`LEFT JOIN orders o ON o.customer_id = c.id`, then filter `WHERE o.id IS NULL`.',
+        takeaway: 'Checking `right_table.id IS NULL` in `WHERE` is the one time you *want* to filter on a `NULL`-padded `LEFT JOIN` column.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'email'] },
+      },
+    ],
     solutionSql: `SELECT c.id, c.full_name, COUNT(o.id) AS paid_orders
 FROM customers c
 LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'
@@ -1303,6 +2193,108 @@ ORDER BY c.id;`,
         text: 'Think of grain (what one row represents). Joining two summary tables that share the exact same grain (`customer_id` unique in both) makes row multiplication mathematically impossible.',
       },
     },
+    practice: [
+      {
+        id: 'join-fanout-inflation-p1',
+        title: 'True Order Total vs Item Units (No Fan-Out)',
+        difficulty: 'Practice',
+        prompt: 'Return `id`, `order_code`, `total_amount`, and `total_units` (`SUM(quantity)` from `order_items`) for the first 5 orders (`id <= 5`), ordered by `id`. Do **not** let `order_items` duplicate `total_amount`!',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `WITH item_counts AS (
+  SELECT order_id, SUM(quantity) AS total_units
+  FROM order_items
+  GROUP BY order_id
+)
+SELECT
+  o.id,
+  o.order_code,
+  o.total_amount,
+  COALESCE(i.total_units, 0) AS total_units
+FROM orders o
+LEFT JOIN item_counts i ON i.order_id = o.id
+WHERE o.id <= 5
+ORDER BY o.id;`,
+        expectedQuery: `WITH item_counts AS (
+  SELECT order_id, SUM(quantity) AS total_units
+  FROM order_items
+  GROUP BY order_id
+)
+SELECT
+  o.id,
+  o.order_code,
+  o.total_amount,
+  COALESCE(i.total_units, 0) AS total_units
+FROM orders o
+LEFT JOIN item_counts i ON i.order_id = o.id
+WHERE o.id <= 5
+ORDER BY o.id;`,
+        hint: 'Pre-aggregate `order_items` by `order_id` in a CTE before joining to `orders`.',
+        takeaway: 'Aggregating child rows to the parent\'s grain first keeps parent columns like `total_amount` exact.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'order_code', 'total_amount', 'total_units'] },
+      },
+      {
+        id: 'join-fanout-inflation-p2',
+        title: 'Customer Paid Orders & Open Tickets',
+        difficulty: 'Deep dive',
+        prompt: 'Return `id`, `full_name`, `paid_order_count`, and `open_ticket_count` for **all 10 customers** without fan-out! Sort by `id`.',
+        starterSql: `SELECT * FROM customers;`,
+        buggySql: `SELECT
+  c.id,
+  c.full_name,
+  COUNT(o.id) AS paid_order_count,
+  COUNT(t.id) AS open_ticket_count
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id AND o.status = 'paid'
+LEFT JOIN support_tickets t ON t.customer_id = c.id AND t.status = 'open'
+GROUP BY c.id, c.full_name
+ORDER BY c.id;`,
+        solutionSql: `WITH paid_orders AS (
+  SELECT customer_id, COUNT(*) AS paid_order_count
+  FROM orders
+  WHERE status = 'paid'
+  GROUP BY customer_id
+),
+open_tickets AS (
+  SELECT customer_id, COUNT(*) AS open_ticket_count
+  FROM support_tickets
+  WHERE status = 'open'
+  GROUP BY customer_id
+)
+SELECT
+  c.id,
+  c.full_name,
+  COALESCE(p.paid_order_count, 0) AS paid_order_count,
+  COALESCE(t.open_ticket_count, 0) AS open_ticket_count
+FROM customers c
+LEFT JOIN paid_orders p ON p.customer_id = c.id
+LEFT JOIN open_tickets t ON t.customer_id = c.id
+ORDER BY c.id;`,
+        expectedQuery: `WITH paid_orders AS (
+  SELECT customer_id, COUNT(*) AS paid_order_count
+  FROM orders
+  WHERE status = 'paid'
+  GROUP BY customer_id
+),
+open_tickets AS (
+  SELECT customer_id, COUNT(*) AS open_ticket_count
+  FROM support_tickets
+  WHERE status = 'open'
+  GROUP BY customer_id
+)
+SELECT
+  c.id,
+  c.full_name,
+  COALESCE(p.paid_order_count, 0) AS paid_order_count,
+  COALESCE(t.open_ticket_count, 0) AS open_ticket_count
+FROM customers c
+LEFT JOIN paid_orders p ON p.customer_id = c.id
+LEFT JOIN open_tickets t ON t.customer_id = c.id
+ORDER BY c.id;`,
+        hint: 'Use two separate CTEs (`paid_orders` and `open_tickets`), each grouped by `customer_id`, then `LEFT JOIN` both to `customers`.',
+        takeaway: 'Independent child CTEs give every metric a safe 1:1 join back to `customers` with zero multiplication.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'paid_order_count', 'open_ticket_count'] },
+      },
+    ],
     solutionSql: `WITH order_totals AS (
   SELECT customer_id, SUM(total_amount) AS total_spent
   FROM orders
@@ -1394,6 +2386,56 @@ WHERE id NOT IN (SELECT dept_id FROM employees);`,
         text: 'Both `NOT EXISTS` and `LEFT JOIN ... WHERE e.id IS NULL` handle `NULL`s safely. `NOT EXISTS` often reads more clearly and lets the Optimizer stop scanning after the first matching employee.',
       },
     },
+    practice: [
+      {
+        id: 'not-in-null-trap-p1',
+        title: 'Leaf Categories With No Children',
+        difficulty: 'Warm-up',
+        prompt: 'Find `categories` (`id`, `name`) that are **not** referenced as any other category\'s `parent_id`, using `NOT EXISTS` (because root rows have `parent_id = NULL`!). Sort by `id`.',
+        starterSql: `SELECT * FROM categories;`,
+        buggySql: `SELECT id, name
+FROM categories
+WHERE id NOT IN (SELECT parent_id FROM categories)
+ORDER BY id;`,
+        solutionSql: `SELECT c.id, c.name
+FROM categories c
+WHERE NOT EXISTS (
+  SELECT 1 FROM categories child WHERE child.parent_id = c.id
+)
+ORDER BY c.id;`,
+        expectedQuery: `SELECT c.id, c.name
+FROM categories c
+WHERE NOT EXISTS (
+  SELECT 1 FROM categories child WHERE child.parent_id = c.id
+)
+ORDER BY c.id;`,
+        hint: 'Replace `NOT IN` with `NOT EXISTS (SELECT 1 FROM categories child WHERE child.parent_id = c.id)`.',
+        takeaway: 'Because root rows have `parent_id = NULL`, `NOT IN` returns 0 leaf categories while `NOT EXISTS` returns every single one.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name'] },
+      },
+      {
+        id: 'not-in-null-trap-p2',
+        title: 'Customers Without Support Tickets',
+        difficulty: 'Practice',
+        prompt: 'Using `NOT EXISTS`, return `id` and `full_name` for customers who have **never opened a support ticket**. Sort by `id`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT c.id, c.full_name
+FROM customers c
+WHERE NOT EXISTS (
+  SELECT 1 FROM support_tickets t WHERE t.customer_id = c.id
+)
+ORDER BY c.id;`,
+        expectedQuery: `SELECT c.id, c.full_name
+FROM customers c
+WHERE NOT EXISTS (
+  SELECT 1 FROM support_tickets t WHERE t.customer_id = c.id
+)
+ORDER BY c.id;`,
+        hint: 'Correlate the subquery on `t.customer_id = c.id` inside `WHERE NOT EXISTS (...)`.',
+        takeaway: '`NOT EXISTS` reads clearly, stops on the first matching row, and stays permanently immune to future `NULL`s.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name'] },
+      },
+    ],
     solutionSql: `SELECT d.id, d.name
 FROM departments d
 WHERE NOT EXISTS (
@@ -1449,6 +2491,58 @@ WHERE NOT EXISTS (
         text: 'Using `INNER JOIN` on a self-referencing hierarchy silently hides every root node (anyone with no manager). Default to `LEFT JOIN` unless you explicitly want to exclude leaders.',
       },
     },
+    practice: [
+      {
+        id: 'self-join-hierarchy-p1',
+        title: 'Categories With Parent Names',
+        difficulty: 'Warm-up',
+        prompt: 'Join `categories` to itself to return `category_name` and `parent_name` for **all 10 categories** (roots keep `NULL` as `parent_name`). Sort by `c.id`.',
+        starterSql: `SELECT * FROM categories;`,
+        solutionSql: `SELECT
+  c.name AS category_name,
+  p.name AS parent_name
+FROM categories c
+LEFT JOIN categories p ON c.parent_id = p.id
+ORDER BY c.id;`,
+        expectedQuery: `SELECT
+  c.name AS category_name,
+  p.name AS parent_name
+FROM categories c
+LEFT JOIN categories p ON c.parent_id = p.id
+ORDER BY c.id;`,
+        hint: 'Alias `categories` as `c` (child) and `p` (parent), joined with `LEFT JOIN`.',
+        takeaway: 'Using `LEFT JOIN` in a self-join preserves top-level root rows that have `parent_id IS NULL`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['category_name', 'parent_name'] },
+      },
+      {
+        id: 'self-join-hierarchy-p2',
+        title: 'Compare Employee vs Manager Salary',
+        difficulty: 'Deep dive',
+        prompt: 'Return `employee_name`, `salary`, `manager_name`, and `manager_salary` for employees who **have a manager** (`INNER JOIN`), along with `gap` (`m.salary - e.salary`). Sort by `gap DESC, e.id ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT
+  e.full_name AS employee_name,
+  e.salary,
+  m.full_name AS manager_name,
+  m.salary AS manager_salary,
+  m.salary - e.salary AS gap
+FROM employees e
+INNER JOIN employees m ON e.manager_id = m.id
+ORDER BY gap DESC, e.id ASC;`,
+        expectedQuery: `SELECT
+  e.full_name AS employee_name,
+  e.salary,
+  m.full_name AS manager_name,
+  m.salary AS manager_salary,
+  m.salary - e.salary AS gap
+FROM employees e
+INNER JOIN employees m ON e.manager_id = m.id
+ORDER BY gap DESC, e.id ASC;`,
+        hint: 'Use `INNER JOIN employees m ON e.manager_id = m.id` and subtract `m.salary - e.salary AS gap`.',
+        takeaway: 'Self-joins let you compare values between related rows in the same table without needing a subquery.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['employee_name', 'salary', 'manager_name', 'manager_salary', 'gap'] },
+      },
+    ],
     solutionSql: `SELECT
   e.full_name AS employee_name,
   e.role_title,
@@ -1512,6 +2606,44 @@ ORDER BY order_code;`,
         text: 'If branch 1 returns 3 columns and branch 2 returns 4, MySQL throws Error 1222. The final column names always come from the **first** `SELECT` branch.',
       },
     },
+    practice: [
+      {
+        id: 'union-vs-union-all-p1',
+        title: 'Stack Disjoint Sources With UNION ALL',
+        difficulty: 'Warm-up',
+        prompt: 'Tag live `orders` with `\'live\' AS source` and `archived_orders` with `\'archive\' AS source` using `UNION ALL`. Return `source`, `order_code`, and `total_amount`, sorted by `source, order_code`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT 'live' AS source, order_code, total_amount FROM orders
+UNION ALL
+SELECT 'archive' AS source, order_code, total_amount FROM archived_orders
+ORDER BY source, order_code;`,
+        expectedQuery: `SELECT 'live' AS source, order_code, total_amount FROM orders
+UNION ALL
+SELECT 'archive' AS source, order_code, total_amount FROM archived_orders
+ORDER BY source, order_code;`,
+        hint: 'Use `UNION ALL` because adding a `\'live\'` vs `\'archive\'` tag already distinguishes the two sources.',
+        takeaway: 'When rows are intentionally kept separate by a `source` label, `UNION ALL` avoids unnecessary deduplication work.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['source', 'order_code', 'total_amount'] },
+      },
+      {
+        id: 'union-vs-union-all-p2',
+        title: 'Unique Customers Across Live & Archived Orders',
+        difficulty: 'Practice',
+        prompt: 'Return every unique `customer_id` that appears in either `orders` or `archived_orders`, sorted by `customer_id`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT customer_id FROM orders
+UNION
+SELECT customer_id FROM archived_orders
+ORDER BY customer_id;`,
+        expectedQuery: `SELECT customer_id FROM orders
+UNION
+SELECT customer_id FROM archived_orders
+ORDER BY customer_id;`,
+        hint: 'Use `UNION` (not `UNION ALL`) to collapse overlapping customer IDs.',
+        takeaway: 'Plain `UNION` combines rows vertically and guarantees uniqueness across both tables in a single statement.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['customer_id'] },
+      },
+    ],
     solutionSql: `SELECT order_code, status, total_amount FROM orders
 UNION
 SELECT order_code, status, total_amount FROM archived_orders
@@ -1570,6 +2702,72 @@ ORDER BY order_code;`,
         text: 'Picking the wrong ranking function is subtle because it only shows up when two rows tie. Always test your query with tied values!',
       },
     },
+    practice: [
+      {
+        id: 'window-ranking-ties-p1',
+        title: 'Compare RANK() Gaps on Tied Salaries',
+        difficulty: 'Warm-up',
+        prompt: 'For **Engineering (`dept_id = 1`)**, return `full_name`, `salary`, `row_num` (`ROW_NUMBER()`), `std_rank` (`RANK()`), and `dense_rk` (`DENSE_RANK()`) ordered by `salary DESC`. Sort final output by `salary DESC, full_name ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT
+  full_name,
+  salary,
+  ROW_NUMBER() OVER (ORDER BY salary DESC) AS row_num,
+  RANK() OVER (ORDER BY salary DESC) AS std_rank,
+  DENSE_RANK() OVER (ORDER BY salary DESC) AS dense_rk
+FROM employees
+WHERE dept_id = 1
+ORDER BY salary DESC, full_name ASC;`,
+        expectedQuery: `SELECT
+  full_name,
+  salary,
+  ROW_NUMBER() OVER (ORDER BY salary DESC) AS row_num,
+  RANK() OVER (ORDER BY salary DESC) AS std_rank,
+  DENSE_RANK() OVER (ORDER BY salary DESC) AS dense_rk
+FROM employees
+WHERE dept_id = 1
+ORDER BY salary DESC, full_name ASC;`,
+        hint: 'Use the exact same `OVER (ORDER BY salary DESC)` window for all three functions — notice Omar Hassan gets `4`, `4`, and `3`!',
+        takeaway: 'Side-by-side comparison makes tie handling unmistakable: `ROW_NUMBER` (unique), `RANK` (gaps), `DENSE_RANK` (no gaps).',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['full_name', 'salary', 'row_num', 'std_rank', 'dense_rk'] },
+      },
+      {
+        id: 'window-ranking-ties-p2',
+        title: 'Top 2 Salary Tiers Per Department',
+        difficulty: 'Deep dive',
+        prompt: 'Using a CTE + `DENSE_RANK()`, return `dept_id`, `full_name`, `salary`, and `salary_rank` for all employees in the **top 2 salary tiers** (`salary_rank <= 2`) of their department (exclude `dept_id IS NULL`). Sort by `dept_id ASC, salary_rank ASC, full_name ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `WITH ranked AS (
+  SELECT
+    dept_id,
+    full_name,
+    salary,
+    DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS salary_rank
+  FROM employees
+  WHERE dept_id IS NOT NULL
+)
+SELECT dept_id, full_name, salary, salary_rank
+FROM ranked
+WHERE salary_rank <= 2
+ORDER BY dept_id ASC, salary_rank ASC, full_name ASC;`,
+        expectedQuery: `WITH ranked AS (
+  SELECT
+    dept_id,
+    full_name,
+    salary,
+    DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS salary_rank
+  FROM employees
+  WHERE dept_id IS NOT NULL
+)
+SELECT dept_id, full_name, salary, salary_rank
+FROM ranked
+WHERE salary_rank <= 2
+ORDER BY dept_id ASC, salary_rank ASC, full_name ASC;`,
+        hint: 'Wrap `DENSE_RANK()` in a CTE because you cannot filter a window function inside `WHERE` directly.',
+        takeaway: '`DENSE_RANK() <= 2` inside a CTE keeps **both** tied earners (David and Zara) in tier 2 without dropping anyone.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['dept_id', 'full_name', 'salary', 'salary_rank'] },
+      },
+    ],
     solutionSql: `SELECT
   dept_id,
   full_name,
@@ -1637,6 +2835,76 @@ ORDER BY created_at, id;`,
         text: 'Without a unique tie-breaker like `id`, even `ROWS` can flip two tied rows between executions. Always pair `ROWS` with a deterministic sort key.',
       },
     },
+    practice: [
+      {
+        id: 'window-rows-vs-range-p1',
+        title: 'Row-by-Row Running Total Per Tenant',
+        difficulty: 'Practice',
+        prompt: 'For **all `\'paid\'` orders**, compute a **per-tenant** strict row-by-row running total using `PARTITION BY tenant_id` and `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`. Return `tenant_id`, `id`, `order_code`, `total_amount`, and `tenant_running_total`, sorted by `tenant_id, created_at, id`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT
+  tenant_id,
+  id,
+  order_code,
+  total_amount,
+  SUM(total_amount) OVER (
+    PARTITION BY tenant_id
+    ORDER BY created_at, id
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+  ) AS tenant_running_total
+FROM orders
+WHERE status = 'paid'
+ORDER BY tenant_id, created_at, id;`,
+        expectedQuery: `SELECT
+  tenant_id,
+  id,
+  order_code,
+  total_amount,
+  SUM(total_amount) OVER (
+    PARTITION BY tenant_id
+    ORDER BY created_at, id
+    ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+  ) AS tenant_running_total
+FROM orders
+WHERE status = 'paid'
+ORDER BY tenant_id, created_at, id;`,
+        hint: 'Add `PARTITION BY tenant_id` before `ORDER BY created_at, id` inside `OVER (...)`.',
+        takeaway: 'Partitioning a `ROWS` window frame resets the cumulative ledger cleanly for each tenant.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['tenant_id', 'id', 'order_code', 'total_amount', 'tenant_running_total'] },
+      },
+      {
+        id: 'window-rows-vs-range-p2',
+        title: '3-Order Rolling Average',
+        difficulty: 'Deep dive',
+        prompt: 'Compute a **rolling 3-row average** (`ROWS BETWEEN 2 PRECEDING AND CURRENT ROW`, rounded to 2 decimals) of `total_amount` for all `\'paid\'` orders. Return `id`, `order_code`, `total_amount`, and `rolling_avg_3`, sorted by `created_at, id`.',
+        starterSql: `SELECT * FROM orders;`,
+        solutionSql: `SELECT
+  id,
+  order_code,
+  total_amount,
+  ROUND(AVG(total_amount) OVER (
+    ORDER BY created_at, id
+    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+  ), 2) AS rolling_avg_3
+FROM orders
+WHERE status = 'paid'
+ORDER BY created_at, id;`,
+        expectedQuery: `SELECT
+  id,
+  order_code,
+  total_amount,
+  ROUND(AVG(total_amount) OVER (
+    ORDER BY created_at, id
+    ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+  ), 2) AS rolling_avg_3
+FROM orders
+WHERE status = 'paid'
+ORDER BY created_at, id;`,
+        hint: 'Change `UNBOUNDED PRECEDING` to `2 PRECEDING` inside `AVG(total_amount) OVER (...)`.',
+        takeaway: 'Sliding physical windows (`2 PRECEDING AND CURRENT ROW`) power moving averages and smoothing charts directly in SQL.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'order_code', 'total_amount', 'rolling_avg_3'] },
+      },
+    ],
     solutionSql: `SELECT
   id, order_code, created_at, total_amount,
   SUM(total_amount) OVER (
@@ -1701,6 +2969,76 @@ ORDER BY created_at, id;`,
         text: 'Both databases use the same `WITH RECURSIVE` syntax, but MySQL requires an explicit width cast (and uses `CONCAT()` instead of `||` unless `PIPES_AS_CONCAT` SQL mode is enabled).',
       },
     },
+    practice: [
+      {
+        id: 'filter-window-cte-p1',
+        title: 'Category Depth Levels',
+        difficulty: 'Practice',
+        prompt: 'Use `WITH RECURSIVE` on `categories` to return `id`, `name`, and `depth` (root categories start at `0`, children are `depth + 1`). Sort by `depth ASC, id ASC`.',
+        starterSql: `SELECT * FROM categories;`,
+        solutionSql: `WITH RECURSIVE tree AS (
+  SELECT id, name, 0 AS depth
+  FROM categories
+  WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.id, c.name, t.depth + 1
+  FROM categories c
+  INNER JOIN tree t ON c.parent_id = t.id
+)
+SELECT id, name, depth
+FROM tree
+ORDER BY depth ASC, id ASC;`,
+        expectedQuery: `WITH RECURSIVE tree AS (
+  SELECT id, name, 0 AS depth
+  FROM categories
+  WHERE parent_id IS NULL
+  UNION ALL
+  SELECT c.id, c.name, t.depth + 1
+  FROM categories c
+  INNER JOIN tree t ON c.parent_id = t.id
+)
+SELECT id, name, depth
+FROM tree
+ORDER BY depth ASC, id ASC;`,
+        hint: 'Seed the anchor with `0 AS depth` where `parent_id IS NULL`, then select `t.depth + 1` in the recursive branch.',
+        takeaway: 'Adding a `depth` counter in a recursive CTE lets you indent menus, cap recursion depth, or analyze tree balance.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name', 'depth'] },
+      },
+      {
+        id: 'filter-window-cte-p2',
+        title: 'Recursive Employee Reporting Chain',
+        difficulty: 'Deep dive',
+        prompt: 'Starting from top-level leaders (`manager_id IS NULL`), walk `employees` recursively to return `id`, `full_name`, and `org_level` (`1` for leaders, `2` for direct reports, etc.). Sort by `org_level ASC, id ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `WITH RECURSIVE org AS (
+  SELECT id, full_name, 1 AS org_level
+  FROM employees
+  WHERE manager_id IS NULL
+  UNION ALL
+  SELECT e.id, e.full_name, o.org_level + 1
+  FROM employees e
+  INNER JOIN org o ON e.manager_id = o.id
+)
+SELECT id, full_name, org_level
+FROM org
+ORDER BY org_level ASC, id ASC;`,
+        expectedQuery: `WITH RECURSIVE org AS (
+  SELECT id, full_name, 1 AS org_level
+  FROM employees
+  WHERE manager_id IS NULL
+  UNION ALL
+  SELECT e.id, e.full_name, o.org_level + 1
+  FROM employees e
+  INNER JOIN org o ON e.manager_id = o.id
+)
+SELECT id, full_name, org_level
+FROM org
+ORDER BY org_level ASC, id ASC;`,
+        hint: 'Anchor on `manager_id IS NULL` with `1 AS org_level`, then join `e.manager_id = o.id`.',
+        takeaway: 'The exact same recursive anchor + `UNION ALL` + self-join pattern works on any tree: categories, comments, or org charts.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'org_level'] },
+      },
+    ],
     solutionSql: `WITH RECURSIVE category_tree AS (
   SELECT id, name, parent_id, CAST(name AS CHAR(255)) AS path
   FROM categories
@@ -1774,6 +3112,54 @@ ORDER BY id;`,
         text: 'Both MySQL and PostgreSQL share the exact same `->` (JSON) vs `->>` (unquoted text) convention! Only the path syntax after the arrow differs.',
       },
     },
+    practice: [
+      {
+        id: 'json-arrow-trap-p1',
+        title: 'Filter Unquoted Currency From JSON',
+        difficulty: 'Warm-up',
+        prompt: 'Return `id`, `full_name`, and unquoted `currency` from `customers` for customers whose `preferences.currency` is `\'EUR\'` (sorted by `id`).',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT
+  id,
+  full_name,
+  preferences ->> '$.currency' AS currency
+FROM customers
+WHERE preferences ->> '$.currency' = 'EUR'
+ORDER BY id;`,
+        expectedQuery: `SELECT
+  id,
+  full_name,
+  preferences ->> '$.currency' AS currency
+FROM customers
+WHERE preferences ->> '$.currency' = 'EUR'
+ORDER BY id;`,
+        hint: 'Use `->> \'$.currency\'` (double arrow!) in both `SELECT` and `WHERE`.',
+        takeaway: '`->>` unquotes JSON strings so they match plain SQL literals like `\'EUR\'` and display cleanly without quotes.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'full_name', 'currency'] },
+      },
+      {
+        id: 'json-arrow-trap-p2',
+        title: 'Count Customers Per JSON Tier Safely',
+        difficulty: 'Deep dive',
+        prompt: 'Group `customers` by `COALESCE(preferences ->> \'$.tier\', \'unset\')` and return `tier` and `customer_count`. Sort by `customer_count DESC, tier ASC`.',
+        starterSql: `SELECT * FROM customers;`,
+        solutionSql: `SELECT
+  COALESCE(preferences ->> '$.tier', 'unset') AS tier,
+  COUNT(*) AS customer_count
+FROM customers
+GROUP BY COALESCE(preferences ->> '$.tier', 'unset')
+ORDER BY customer_count DESC, tier ASC;`,
+        expectedQuery: `SELECT
+  COALESCE(preferences ->> '$.tier', 'unset') AS tier,
+  COUNT(*) AS customer_count
+FROM customers
+GROUP BY COALESCE(preferences ->> '$.tier', 'unset')
+ORDER BY customer_count DESC, tier ASC;`,
+        hint: 'Remember Noah Kim has `preferences = NULL` — `COALESCE(..., \'unset\')` labels him cleanly instead of `NULL`.',
+        takeaway: 'Wrapping `->>` in `COALESCE()` lets you aggregate nullable JSON fields into clean dashboard segments.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['tier', 'customer_count'] },
+      },
+    ],
     solutionSql: `SELECT id, full_name, preferences ->> '$.tier' AS tier
 FROM customers
 WHERE preferences ->> '$.tier' = 'pro'
@@ -1837,6 +3223,44 @@ WHERE event_type = 'purchase';`,
         text: 'Whenever you see `type = ALL` on a large table in `EXPLAIN`, check whether a missing index (or an index-killing expression) is forcing a full scan.',
       },
     },
+    practice: [
+      {
+        id: 'explain-full-scan-p1',
+        title: 'Measure Selectivity by event_type',
+        difficulty: 'Warm-up',
+        prompt: 'Before choosing which column to index, measure how selective each `event_type` is! From `activity_log`, return `event_type` and `event_count`, sorted by `event_count DESC, event_type ASC`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        solutionSql: `SELECT event_type, COUNT(*) AS event_count
+FROM activity_log
+GROUP BY event_type
+ORDER BY event_count DESC, event_type ASC;`,
+        expectedQuery: `SELECT event_type, COUNT(*) AS event_count
+FROM activity_log
+GROUP BY event_type
+ORDER BY event_count DESC, event_type ASC;`,
+        hint: 'Group `activity_log` by `event_type` and count rows with `COUNT(*) AS event_count`.',
+        takeaway: 'Checking column selectivity first tells you whether an index lookup will touch a tiny slice of rows or scan half the table anyway.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['event_type', 'event_count'] },
+      },
+      {
+        id: 'explain-full-scan-p2',
+        title: 'Spot Rare Failed Purchase Events',
+        difficulty: 'Practice',
+        prompt: 'From `activity_log`, return `id`, `customer_id`, `amount`, and `created_at` for rows where `event_type = \'purchase\'` **AND** `status = \'failed\'`, sorted by `created_at DESC, id DESC`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        solutionSql: `SELECT id, customer_id, amount, created_at
+FROM activity_log
+WHERE event_type = 'purchase' AND status = 'failed'
+ORDER BY created_at DESC, id DESC;`,
+        expectedQuery: `SELECT id, customer_id, amount, created_at
+FROM activity_log
+WHERE event_type = 'purchase' AND status = 'failed'
+ORDER BY created_at DESC, id DESC;`,
+        hint: 'Filter with `event_type = \'purchase\' AND status = \'failed\'` — only 25 of 600 rows match!',
+        takeaway: 'Highly selective filters (25 of 600 rows) are prime candidates for a secondary index that turns a full scan into a quick lookup.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'customer_id', 'amount', 'created_at'] },
+      },
+    ],
     solutionSql: `SELECT id, customer_id, status, amount, created_at
 FROM activity_log
 WHERE event_type = 'purchase';`,
@@ -1902,6 +3326,49 @@ WHERE YEAR(created_at) = 2026;`,
         text: 'The same rule applies to leading-wildcard `LIKE \'%foo\'` and implicit type mismatches (`varchar_col = 0`). Keep the indexed column bare!',
       },
     },
+    practice: [
+      {
+        id: 'explain-non-sargable-p1',
+        title: 'Rewrite YEAR(created_at) = 2025 as a Range',
+        difficulty: 'Warm-up',
+        prompt: 'Rewrite this non-sargable `YEAR(created_at) = 2025` count as a **sargable half-open date range** (`>=` and `<`) over `activity_log`. Return `event_count`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        buggySql: `SELECT COUNT(*) AS event_count
+FROM activity_log
+WHERE YEAR(created_at) = 2025;`,
+        solutionSql: `SELECT COUNT(*) AS event_count
+FROM activity_log
+WHERE created_at >= '2025-01-01' AND created_at < '2026-01-01';`,
+        expectedQuery: `SELECT COUNT(*) AS event_count
+FROM activity_log
+WHERE created_at >= '2025-01-01' AND created_at < '2026-01-01';`,
+        hint: 'Keep `created_at` bare on the left: `created_at >= \'2025-01-01\' AND created_at < \'2026-01-01\'`.',
+        takeaway: 'Keeping date columns bare inside `>=` and `<` gives the exact same result while keeping B+Tree indexes usable.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['event_count'] },
+      },
+      {
+        id: 'explain-non-sargable-p2',
+        title: 'Sargable Q4 2025 Refunds',
+        difficulty: 'Practice',
+        prompt: 'Return `id`, `customer_id`, `amount`, and `created_at` for `activity_log` rows where `event_type = \'refund\'` and `created_at` falls in **Q4 2025** (Oct 1 through Dec 31) using a sargable range. Sort by `created_at, id`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        solutionSql: `SELECT id, customer_id, amount, created_at
+FROM activity_log
+WHERE event_type = 'refund'
+  AND created_at >= '2025-10-01'
+  AND created_at < '2026-01-01'
+ORDER BY created_at, id;`,
+        expectedQuery: `SELECT id, customer_id, amount, created_at
+FROM activity_log
+WHERE event_type = 'refund'
+  AND created_at >= '2025-10-01'
+  AND created_at < '2026-01-01'
+ORDER BY created_at, id;`,
+        hint: 'Span Q4 2025 with `created_at >= \'2025-10-01\' AND created_at < \'2026-01-01\'`.',
+        takeaway: 'Quarter and month filters written with `< next_period_start` never drop rows on the last afternoon of December.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'customer_id', 'amount', 'created_at'] },
+      },
+    ],
     solutionSql: `SELECT id, customer_id, event_type, created_at
 FROM activity_log
 WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
@@ -1964,6 +3431,62 @@ WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
         text: 'A composite index works like a phonebook sorted by `(LastName, FirstName)`: you can look up by LastName alone, or LastName + FirstName — never by FirstName alone.',
       },
     },
+    practice: [
+      {
+        id: 'explain-composite-prefix-p1',
+        title: 'Query Only Covering Index Columns',
+        difficulty: 'Warm-up',
+        prompt: 'Write the **covering-friendly** query over `activity_log` that returns only `(event_type, status, created_at, amount)` for `event_type = \'refund\'`, `status = \'ok\'`, in **January 2026**, sorted by `created_at, id`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        solutionSql: `SELECT event_type, status, created_at, amount
+FROM activity_log
+WHERE event_type = 'refund'
+  AND status = 'ok'
+  AND created_at >= '2026-01-01'
+  AND created_at < '2026-02-01'
+ORDER BY created_at, id;`,
+        expectedQuery: `SELECT event_type, status, created_at, amount
+FROM activity_log
+WHERE event_type = 'refund'
+  AND status = 'ok'
+  AND created_at >= '2026-01-01'
+  AND created_at < '2026-02-01'
+ORDER BY created_at, id;`,
+        hint: 'Match the ESR order in `WHERE`: equality on `event_type` and `status`, then a half-open range on `created_at`.',
+        takeaway: 'Projecting only the columns covered by `(event_type, status, created_at, amount)` avoids extra Clustered Index lookups.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['event_type', 'status', 'created_at', 'amount'] },
+      },
+      {
+        id: 'explain-composite-prefix-p2',
+        title: 'Roll Up Covered Columns With Zero Extra Reads',
+        difficulty: 'Deep dive',
+        prompt: 'Using the exact same ESR filter columns (`event_type`, `status`, and Jan 2026 `created_at`), summarize `activity_log` by `(event_type, status)` returning `event_type`, `status`, `event_count`, and `total_amount`. Sort by `event_type, status`.',
+        starterSql: `SELECT * FROM activity_log;`,
+        solutionSql: `SELECT
+  event_type,
+  status,
+  COUNT(*) AS event_count,
+  SUM(amount) AS total_amount
+FROM activity_log
+WHERE created_at >= '2026-01-01'
+  AND created_at < '2026-02-01'
+GROUP BY event_type, status
+ORDER BY event_type, status;`,
+        expectedQuery: `SELECT
+  event_type,
+  status,
+  COUNT(*) AS event_count,
+  SUM(amount) AS total_amount
+FROM activity_log
+WHERE created_at >= '2026-01-01'
+  AND created_at < '2026-02-01'
+GROUP BY event_type, status
+ORDER BY event_type, status;`,
+        hint: 'Filter January 2026 with `>= \'2026-01-01\' AND < \'2026-02-01\'`, then `GROUP BY event_type, status`.',
+        takeaway: 'Even aggregations stay blazing fast when every column in `WHERE`, `GROUP BY`, and `SUM()` lives inside a covering index.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['event_type', 'status', 'event_count', 'total_amount'] },
+      },
+    ],
     solutionSql: `SELECT event_type, status, created_at, amount
 FROM activity_log
 WHERE event_type = 'purchase'

@@ -193,6 +193,24 @@ export interface LessonContext {
   compareNote?: ComparisonNote;
 }
 
+export interface PracticeDrill {
+  id: string;
+  title: string;
+  difficulty: 'Warm-up' | 'Practice' | 'Deep dive';
+  prompt: string;
+  starterSql: string;
+  buggySql?: string;
+  solutionSql: string;
+  hint: string;
+  takeaway: string;
+  assertion?: {
+    mode: 'rows' | 'explain' | 'both' | 'error-avoided';
+    orderMatters?: boolean;
+    requireColumns?: string[];
+    explainChecks?: Record<string, unknown>;
+  };
+}
+
 export interface Challenge {
   id: string;
   number: number;
@@ -208,6 +226,7 @@ export interface Challenge {
   buggySql?: string;
   syntaxBlocks?: SyntaxBlock[];
   context?: LessonContext;
+  practice?: PracticeDrill[];
   solutionSql: string;
   hints: string[];
   whyItWorks: string;

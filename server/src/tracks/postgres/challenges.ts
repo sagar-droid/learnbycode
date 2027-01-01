@@ -46,6 +46,32 @@ export const postgresChallenges: Challenge[] = [
       },
     },
     solutionSql: `SELECT * FROM members;`,
+    practice: [
+      {
+        id: 'pg-basics-select-all-p1',
+        title: 'Pick Specific Columns',
+        difficulty: 'Warm-up',
+        prompt: 'Instead of `*`, return only `name`, `plan`, and `region` from `workspaces` (sorted by `id`).',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT name, plan, region FROM workspaces ORDER BY id;`,
+        expectedQuery: `SELECT name, plan, region FROM workspaces ORDER BY id;`,
+        hint: 'Replace `*` with `name, plan, region` and add `ORDER BY id`.',
+        takeaway: 'Listing explicit columns keeps payloads smaller and avoids breaking code when new columns are added.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-basics-select-all-p2',
+        title: 'Filter Enterprise Workspaces',
+        difficulty: 'Practice',
+        prompt: 'Return `id`, `name`, and `region` from `workspaces` where `plan = \'enterprise\'` (sorted by `id`).',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT id, name, region FROM workspaces WHERE plan = 'enterprise' ORDER BY id;`,
+        expectedQuery: `SELECT id, name, region FROM workspaces WHERE plan = 'enterprise' ORDER BY id;`,
+        hint: 'Add `WHERE plan = \'enterprise\'` before `ORDER BY id`.',
+        takeaway: '`WHERE` uses single quotes (`\'...\`) for text values — double quotes in PostgreSQL mean column or table names!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT * FROM members;`,
     hints: ['Replace `workspaces` with `members`.'],
     whyItWorks: '`SELECT * FROM members` reads all rows and columns from `members` in PostgreSQL 17.',
@@ -100,6 +126,32 @@ export const postgresChallenges: Challenge[] = [
 FROM members
 WHERE email ILIKE '%northstar%'
 ORDER BY id;`,
+    practice: [
+      {
+        id: 'pg-basics-ilike-p1',
+        title: 'Prove LIKE Is Case-Sensitive',
+        difficulty: 'Warm-up',
+        prompt: 'Run a case-sensitive `LIKE` search for `email LIKE \'%northstar%\'` returning `full_name, email` (notice how `LUCAS@NORTHSTAR.EU` is missing!).',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT full_name, email FROM members WHERE email LIKE '%northstar%' ORDER BY id;`,
+        expectedQuery: `SELECT full_name, email FROM members WHERE email LIKE '%northstar%' ORDER BY id;`,
+        hint: 'Use `LIKE` (not `ILIKE`) with `\'%northstar%\'`.',
+        takeaway: 'Seeing `LIKE` miss uppercase emails firsthand is why Postgres devs reach for `ILIKE` immediately.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-basics-ilike-p2',
+        title: 'Prefix Match with ILIKE',
+        difficulty: 'Practice',
+        prompt: 'Find all members whose `email` **ends with** `.io` (case-insensitive) — return `full_name, email` sorted by `id`.',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT full_name, email FROM members WHERE email ILIKE '%.io' ORDER BY id;`,
+        expectedQuery: `SELECT full_name, email FROM members WHERE email ILIKE '%.io' ORDER BY id;`,
+        hint: 'Put `%` only at the **start**: `WHERE email ILIKE \'%.io\'`.',
+        takeaway: 'Putting `%` only at the start (`%.io`) matches suffixes cleanly — and can even be indexed with `REVERSE(email)`!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT full_name, email
 FROM members
 WHERE email ILIKE '%northstar%'
@@ -158,6 +210,32 @@ WHERE invoice_code = 42;`,
     solutionSql: `SELECT id, invoice_code, amount
 FROM invoices
 WHERE invoice_code = '0042';`,
+    practice: [
+      {
+        id: 'pg-strict-typing-p1',
+        title: 'Explicit Type Cast with ::text',
+        difficulty: 'Warm-up',
+        prompt: 'Return `id, invoice_code, amount` for `amount = 1200` and include a formatted text column `amount::text AS amount_text` (sorted by `id`).',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT id, invoice_code, amount, amount::text AS amount_text FROM invoices WHERE amount = 1200 ORDER BY id;`,
+        expectedQuery: `SELECT id, invoice_code, amount, amount::text AS amount_text FROM invoices WHERE amount = 1200 ORDER BY id;`,
+        hint: 'Add `amount::text AS amount_text` to your `SELECT` list.',
+        takeaway: 'PostgreSQL\'s `::type` cast makes conversions explicit and readable without silent guessing.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'invoice_code', 'amount', 'amount_text'] },
+      },
+      {
+        id: 'pg-strict-typing-p2',
+        title: 'Filter Numeric Thresholds Cleanly',
+        difficulty: 'Practice',
+        prompt: 'Return `invoice_code, status, amount` from `invoices` where `amount > 1000` (sorted by `amount DESC, id ASC`).',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT invoice_code, status, amount FROM invoices WHERE amount > 1000 ORDER BY amount DESC, id ASC;`,
+        expectedQuery: `SELECT invoice_code, status, amount FROM invoices WHERE amount > 1000 ORDER BY amount DESC, id ASC;`,
+        hint: 'Keep `1000` unquoted because `amount` is `NUMERIC`.',
+        takeaway: '`NUMERIC` stores exact decimal money values with no floating-point rounding surprises.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT id, invoice_code, amount
 FROM invoices
 WHERE invoice_code = '0042';`,
@@ -214,6 +292,32 @@ FROM invoices
 WHERE status = 'paid'
 ORDER BY amount DESC, id ASC
 LIMIT 3;`,
+    practice: [
+      {
+        id: 'pg-order-limit-p1',
+        title: 'Page 2 with OFFSET',
+        difficulty: 'Warm-up',
+        prompt: 'Fetch **page 2** of `paid` invoices (2 rows per page): return `invoice_code, amount` ordered by `amount DESC, id ASC` using `LIMIT 2 OFFSET 2`.',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT invoice_code, amount FROM invoices WHERE status = 'paid' ORDER BY amount DESC, id ASC LIMIT 2 OFFSET 2;`,
+        expectedQuery: `SELECT invoice_code, amount FROM invoices WHERE status = 'paid' ORDER BY amount DESC, id ASC LIMIT 2 OFFSET 2;`,
+        hint: 'Remember: Postgres uses `LIMIT 2 OFFSET 2` (NOT `LIMIT 2, 2`).',
+        takeaway: 'Standard `LIMIT n OFFSET m` prevents accidentally swapping the two numbers like MySQL\'s shorthand.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-order-limit-p2',
+        title: 'NULLS LAST When Sorting',
+        difficulty: 'Deep dive',
+        prompt: 'PostgreSQL puts `NULL`s **first** on `DESC` sorts! List `full_name, phone` from `members` sorted by `phone DESC NULLS LAST, id ASC`.',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT full_name, phone FROM members ORDER BY phone DESC NULLS LAST, id ASC;`,
+        expectedQuery: `SELECT full_name, phone FROM members ORDER BY phone DESC NULLS LAST, id ASC;`,
+        hint: 'Write `ORDER BY phone DESC NULLS LAST, id ASC`.',
+        takeaway: 'Unlike MySQL (where `NULL`s sort last on `DESC`), Postgres sorts `NULL`s **first** on `DESC` — add `NULLS LAST` whenever needed!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT invoice_code, amount
 FROM invoices
 WHERE status = 'paid'
@@ -278,6 +382,32 @@ LIMIT 3;`,
 FROM members
 GROUP BY workspace_id
 ORDER BY workspace_id;`,
+    practice: [
+      {
+        id: 'pg-string-agg-p1',
+        title: 'Custom Separator & Role List',
+        difficulty: 'Warm-up',
+        prompt: 'List each `workspace_id` and its distinct `role` values joined by `\' | \'` sorted alphabetically as `roles` (ordered by `workspace_id`).',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT workspace_id, STRING_AGG(DISTINCT role, ' | ' ORDER BY role) AS roles FROM members GROUP BY workspace_id ORDER BY workspace_id;`,
+        expectedQuery: `SELECT workspace_id, STRING_AGG(DISTINCT role, ' | ' ORDER BY role) AS roles FROM members GROUP BY workspace_id ORDER BY workspace_id;`,
+        hint: 'Put `DISTINCT role` inside `STRING_AGG(DISTINCT role, \' | \' ORDER BY role)`.',
+        takeaway: '`STRING_AGG(DISTINCT ...)` deduplicates values cleanly inside each group.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['workspace_id', 'roles'] },
+      },
+      {
+        id: 'pg-string-agg-p2',
+        title: 'Filter Groups with HAVING',
+        difficulty: 'Practice',
+        prompt: 'Return `workspace_id` and `team_members` (`STRING_AGG(full_name, \', \' ORDER BY full_name)`) **only** for workspaces with **2 or more** members (ordered by `workspace_id`).',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT workspace_id, STRING_AGG(full_name, ', ' ORDER BY full_name) AS team_members FROM members GROUP BY workspace_id HAVING COUNT(*) >= 2 ORDER BY workspace_id;`,
+        expectedQuery: `SELECT workspace_id, STRING_AGG(full_name, ', ' ORDER BY full_name) AS team_members FROM members GROUP BY workspace_id HAVING COUNT(*) >= 2 ORDER BY workspace_id;`,
+        hint: 'Add `HAVING COUNT(*) >= 2` right after `GROUP BY workspace_id`.',
+        takeaway: 'Use `HAVING` (never `WHERE`) to filter groups based on aggregates like `COUNT(*) >= 2`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['workspace_id', 'team_members'] },
+      },
+    ],
     expectedQuery: `SELECT
   workspace_id,
   STRING_AGG(full_name, ', ' ORDER BY full_name) AS team_members
@@ -336,6 +466,32 @@ ORDER BY workspace_id;`,
 FROM members
 WHERE 'billing' = ANY(tags)
 ORDER BY id;`,
+    practice: [
+      {
+        id: 'pg-arrays-any-p1',
+        title: 'Match Multiple Tags with @>',
+        difficulty: 'Warm-up',
+        prompt: 'Use the **containment operator `@>`** to find members whose `tags` contain **BOTH** `\'billing\'` AND `\'admin\'` (`id, full_name, tags`, sorted by `id`).',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT id, full_name, tags FROM members WHERE tags @> ARRAY['billing', 'admin'] ORDER BY id;`,
+        expectedQuery: `SELECT id, full_name, tags FROM members WHERE tags @> ARRAY['billing', 'admin'] ORDER BY id;`,
+        hint: 'Write `WHERE tags @> ARRAY[\'billing\', \'admin\']`.',
+        takeaway: '`@>` checks "contains ALL elements on the right" — and unlike `ANY()`, it can use a GIN index!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-arrays-any-p2',
+        title: 'Expand Arrays with UNNEST',
+        difficulty: 'Deep dive',
+        prompt: 'Count how many members hold each tag: return `tag` (`UNNEST(tags)`) and `member_count` (`COUNT(*)`), ordered by `member_count DESC, tag ASC`.',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT UNNEST(tags) AS tag, COUNT(*) AS member_count FROM members GROUP BY tag ORDER BY member_count DESC, tag ASC;`,
+        expectedQuery: `SELECT UNNEST(tags) AS tag, COUNT(*) AS member_count FROM members GROUP BY tag ORDER BY member_count DESC, tag ASC;`,
+        hint: 'Select `UNNEST(tags) AS tag, COUNT(*) AS member_count` and `GROUP BY tag`.',
+        takeaway: '`UNNEST()` explodes an array into rows so you can group, join, and count individual tags effortlessly.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['tag', 'member_count'] },
+      },
+    ],
     expectedQuery: `SELECT id, full_name, tags
 FROM members
 WHERE 'billing' = ANY(tags)
@@ -393,6 +549,44 @@ ORDER BY id;`,
 FROM workspaces
 WHERE metadata @> '{"sso": true}'::jsonb
 ORDER BY id;`,
+    practice: [
+      {
+        id: 'pg-jsonb-query-p1',
+        title: 'Cast Extracted JSONB to Integer',
+        difficulty: 'Warm-up',
+        prompt: 'Find workspaces with **at least 18 seats** (`(metadata ->> \'seats\')::int >= 18`): return `id, name, (metadata ->> \'seats\')::int AS seats` ordered by `seats DESC`.',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT id, name, (metadata ->> 'seats')::int AS seats FROM workspaces WHERE (metadata ->> 'seats')::int >= 18 ORDER BY seats DESC;`,
+        expectedQuery: `SELECT id, name, (metadata ->> 'seats')::int AS seats FROM workspaces WHERE (metadata ->> 'seats')::int >= 18 ORDER BY seats DESC;`,
+        hint: 'Because `->>` returns `TEXT`, wrap it in `(metadata ->> \'seats\')::int` before comparing `>= 18`.',
+        takeaway: 'Text sorts alphabetically (`\'4\' > \'18\'`), so always cast `->>` numbers to `::int` or `::numeric`!',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name', 'seats'] },
+      },
+      {
+        id: 'pg-jsonb-query-p2',
+        title: 'Check Missing Keys with ? Operator',
+        difficulty: 'Deep dive',
+        prompt: 'Notice `Solo Studio` has no `industry` key! Use `NOT (metadata ? \'industry\')` to return `id, name` of workspaces **missing** the `industry` key.',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT id, name FROM workspaces WHERE NOT (metadata ? 'industry');`,
+        expectedQuery: `SELECT id, name FROM workspaces WHERE NOT (metadata ? 'industry');`,
+        hint: 'Write `WHERE NOT (metadata ? \'industry\')` — `?` checks if a top-level key exists in JSONB.',
+        takeaway: '`?` distinguishes a **missing key** from a key explicitly set to `null` or empty string.',
+        assertion: { mode: 'rows', orderMatters: false },
+      },
+      {
+        id: 'pg-jsonb-query-p3',
+        title: 'Filter Events by JSONB Status',
+        difficulty: 'Practice',
+        prompt: 'In `events`, find all rows where `payload @> \'{"status": 500}\'::jsonb` and return `id, event_name, payload ->> \'endpoint\' AS endpoint`.',
+        starterSql: `SELECT * FROM events;`,
+        solutionSql: `SELECT id, event_name, payload ->> 'endpoint' AS endpoint FROM events WHERE payload @> '{"status": 500}'::jsonb;`,
+        expectedQuery: `SELECT id, event_name, payload ->> 'endpoint' AS endpoint FROM events WHERE payload @> '{"status": 500}'::jsonb;`,
+        hint: 'Use `payload @> \'{"status": 500}\'::jsonb` in `WHERE` and `payload ->> \'endpoint\'` in `SELECT`.',
+        takeaway: 'Combining `@>` (for GIN-friendly filtering) with `->>` (for display) is the gold-standard JSONB pattern.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['id', 'event_name', 'endpoint'] },
+      },
+    ],
     expectedQuery: `SELECT id, name, metadata ->> 'industry' AS industry
 FROM workspaces
 WHERE metadata @> '{"sso": true}'::jsonb
@@ -450,6 +644,32 @@ ORDER BY id;`,
   COUNT(*) FILTER (WHERE status = 'open') AS open_count,
   SUM(amount) FILTER (WHERE status = 'paid') AS paid_total
 FROM invoices;`,
+    practice: [
+      {
+        id: 'pg-filter-aggregate-p1',
+        title: 'Per-Workspace Invoice Breakdown',
+        difficulty: 'Warm-up',
+        prompt: 'Group `invoices` by `workspace_id` and return `paid_count` and `open_count` per workspace (ordered by `workspace_id`).',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT workspace_id, COUNT(*) FILTER (WHERE status = 'paid') AS paid_count, COUNT(*) FILTER (WHERE status = 'open') AS open_count FROM invoices GROUP BY workspace_id ORDER BY workspace_id;`,
+        expectedQuery: `SELECT workspace_id, COUNT(*) FILTER (WHERE status = 'paid') AS paid_count, COUNT(*) FILTER (WHERE status = 'open') AS open_count FROM invoices GROUP BY workspace_id ORDER BY workspace_id;`,
+        hint: 'Add `GROUP BY workspace_id ORDER BY workspace_id` alongside your two `FILTER` counts.',
+        takeaway: '`FILTER (WHERE ...)` turns a vertical list of statuses into clean dashboard columns in a single scan.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['workspace_id', 'paid_count', 'open_count'] },
+      },
+      {
+        id: 'pg-filter-aggregate-p2',
+        title: 'Handle Empty Groups with COALESCE',
+        difficulty: 'Deep dive',
+        prompt: '`SUM(...) FILTER (...)` returns `NULL` when zero rows match! Return `workspace_id` and `open_total` (`COALESCE(SUM(amount) FILTER (WHERE status = \'open\'), 0)`) sorted by `workspace_id`.',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT workspace_id, COALESCE(SUM(amount) FILTER (WHERE status = 'open'), 0) AS open_total FROM invoices GROUP BY workspace_id ORDER BY workspace_id;`,
+        expectedQuery: `SELECT workspace_id, COALESCE(SUM(amount) FILTER (WHERE status = 'open'), 0) AS open_total FROM invoices GROUP BY workspace_id ORDER BY workspace_id;`,
+        hint: 'Wrap `SUM(amount) FILTER (WHERE status = \'open\')` inside `COALESCE(..., 0)`.',
+        takeaway: '`COUNT(*) FILTER (...)` returns `0` for no matches, whereas `SUM(...) FILTER (...)` returns `NULL` — wrap with `COALESCE`!',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['workspace_id', 'open_total'] },
+      },
+    ],
     expectedQuery: `SELECT
   COUNT(*) FILTER (WHERE status = 'paid') AS paid_count,
   COUNT(*) FILTER (WHERE status = 'open') AS open_count,
@@ -519,6 +739,32 @@ FROM workspaces w
 LEFT JOIN members m ON m.workspace_id = w.id AND m.role = 'owner'
 GROUP BY w.id, w.name
 ORDER BY w.id;`,
+    practice: [
+      {
+        id: 'pg-left-join-trap-p1',
+        title: 'Find Workspaces with Zero Members',
+        difficulty: 'Warm-up',
+        prompt: 'Use `LEFT JOIN` and `WHERE m.id IS NULL` to return `w.id, w.name` for workspaces that have **no members at all**.',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT w.id, w.name FROM workspaces w LEFT JOIN members m ON m.workspace_id = w.id WHERE m.id IS NULL;`,
+        expectedQuery: `SELECT w.id, w.name FROM workspaces w LEFT JOIN members m ON m.workspace_id = w.id WHERE m.id IS NULL;`,
+        hint: 'When a `LEFT JOIN` finds no match on the right, every column of `m` is `NULL` — filter `WHERE m.id IS NULL`.',
+        takeaway: 'The `LEFT JOIN ... WHERE right.id IS NULL` pattern is a clean way to spot orphan or empty records.',
+        assertion: { mode: 'rows', orderMatters: false },
+      },
+      {
+        id: 'pg-left-join-trap-p2',
+        title: 'Total Paid Spend per Workspace',
+        difficulty: 'Practice',
+        prompt: 'Keep ALL 6 workspaces (`w.id, w.name`) and compute `paid_total` (`COALESCE(SUM(i.amount), 0)`) by filtering `i.status = \'paid\'` inside the `LEFT JOIN ... ON` clause (sorted by `w.id`).',
+        starterSql: `SELECT * FROM workspaces;`,
+        solutionSql: `SELECT w.id, w.name, COALESCE(SUM(i.amount), 0) AS paid_total FROM workspaces w LEFT JOIN invoices i ON i.workspace_id = w.id AND i.status = 'paid' GROUP BY w.id, w.name ORDER BY w.id;`,
+        expectedQuery: `SELECT w.id, w.name, COALESCE(SUM(i.amount), 0) AS paid_total FROM workspaces w LEFT JOIN invoices i ON i.workspace_id = w.id AND i.status = 'paid' GROUP BY w.id, w.name ORDER BY w.id;`,
+        hint: 'Put `AND i.status = \'paid\'` in `ON` and wrap `SUM(i.amount)` in `COALESCE(..., 0)`.',
+        takeaway: 'Never forget `COALESCE` when summing across a `LEFT JOIN` — unmatched rows otherwise show `NULL` instead of `0`.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'name', 'paid_total'] },
+      },
+    ],
     expectedQuery: `SELECT w.id, w.name, COUNT(m.id) AS owner_count
 FROM workspaces w
 LEFT JOIN members m ON m.workspace_id = w.id AND m.role = 'owner'
@@ -579,6 +825,32 @@ FROM departments d
 WHERE NOT EXISTS (
   SELECT 1 FROM employees e WHERE e.dept_id = d.id
 );`,
+    practice: [
+      {
+        id: 'pg-not-in-null-p1',
+        title: 'Find Departments WITH Employees (EXISTS)',
+        difficulty: 'Warm-up',
+        prompt: 'Flip `NOT EXISTS` to `EXISTS` to return `d.id, d.name` for departments that have **at least 1 employee** (sorted by `d.id`).',
+        starterSql: `SELECT * FROM departments;`,
+        solutionSql: `SELECT d.id, d.name FROM departments d WHERE EXISTS (SELECT 1 FROM employees e WHERE e.dept_id = d.id) ORDER BY d.id;`,
+        expectedQuery: `SELECT d.id, d.name FROM departments d WHERE EXISTS (SELECT 1 FROM employees e WHERE e.dept_id = d.id) ORDER BY d.id;`,
+        hint: 'Remove `NOT` before `EXISTS` and add `ORDER BY d.id`.',
+        takeaway: '`EXISTS` stops scanning as soon as it finds the **first** match — often faster than `JOIN` + `DISTINCT`!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-not-in-null-p2',
+        title: 'Find the Unassigned Contractor (IS NULL)',
+        difficulty: 'Practice',
+        prompt: 'Return `id, full_name, title` from `employees` for anyone with **no department assigned** (`dept_id IS NULL`).',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT id, full_name, title FROM employees WHERE dept_id IS NULL;`,
+        expectedQuery: `SELECT id, full_name, title FROM employees WHERE dept_id IS NULL;`,
+        hint: 'Use `IS NULL` (never `= NULL` — comparing anything to `NULL` with `=` returns `UNKNOWN`!).',
+        takeaway: 'Spotting `NULL` foreign keys with `IS NULL` helps you catch the exact rows that break `NOT IN`.',
+        assertion: { mode: 'rows', orderMatters: false },
+      },
+    ],
     expectedQuery: `SELECT d.id, d.name
 FROM departments d
 WHERE NOT EXISTS (
@@ -636,6 +908,32 @@ WHERE NOT EXISTS (
   workspace_id, invoice_code, amount, issued_at
 FROM invoices
 ORDER BY workspace_id, issued_at DESC;`,
+    practice: [
+      {
+        id: 'pg-distinct-on-p1',
+        title: 'Highest-Paid Employee per Department',
+        difficulty: 'Warm-up',
+        prompt: 'Using `DISTINCT ON (dept_id)`, return the **highest-paid employee** (`dept_id, full_name, salary`) for each non-NULL department, sorted by `dept_id ASC`.',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT DISTINCT ON (dept_id) dept_id, full_name, salary FROM employees WHERE dept_id IS NOT NULL ORDER BY dept_id, salary DESC, id ASC;`,
+        expectedQuery: `SELECT DISTINCT ON (dept_id) dept_id, full_name, salary FROM employees WHERE dept_id IS NOT NULL ORDER BY dept_id, salary DESC, id ASC;`,
+        hint: 'Filter `WHERE dept_id IS NOT NULL`, then `ORDER BY dept_id, salary DESC, id ASC`.',
+        takeaway: '`DISTINCT ON` makes any "winner per category" query readable at a glance.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+      {
+        id: 'pg-distinct-on-p2',
+        title: 'Earliest Member per Workspace',
+        difficulty: 'Practice',
+        prompt: 'Find the **first person who joined** each workspace: return `workspace_id, full_name, joined_at` using `DISTINCT ON (workspace_id)` sorted by `workspace_id ASC`.',
+        starterSql: `SELECT * FROM members;`,
+        solutionSql: `SELECT DISTINCT ON (workspace_id) workspace_id, full_name, joined_at FROM members ORDER BY workspace_id, joined_at ASC;`,
+        expectedQuery: `SELECT DISTINCT ON (workspace_id) workspace_id, full_name, joined_at FROM members ORDER BY workspace_id, joined_at ASC;`,
+        hint: 'Change `DESC` to `ASC` on `joined_at` to keep the **earliest** row per workspace.',
+        takeaway: 'Flipping `DESC` to `ASC` turns "latest per group" into "first-ever per group" cleanly.',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT DISTINCT ON (workspace_id)
   workspace_id, invoice_code, amount, issued_at
 FROM invoices
@@ -696,6 +994,32 @@ ORDER BY workspace_id, issued_at DESC;`,
 FROM employees
 WHERE dept_id IS NOT NULL
 ORDER BY dept_id, salary_rank, full_name;`,
+    practice: [
+      {
+        id: 'pg-window-rank-p1',
+        title: 'Compare RANK vs DENSE_RANK on Ties',
+        difficulty: 'Warm-up',
+        prompt: 'Look at `Platform` (dept 1) where `Elena` and `Noah` tie at `180000`. Return `dept_id, full_name, salary`, `RANK() ... AS rnk`, and `DENSE_RANK() ... AS drnk` for `dept_id = 1` (ordered by `salary DESC, full_name`).',
+        starterSql: `SELECT * FROM employees;`,
+        solutionSql: `SELECT dept_id, full_name, salary, RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rnk, DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS drnk FROM employees WHERE dept_id = 1 ORDER BY salary DESC, full_name;`,
+        expectedQuery: `SELECT dept_id, full_name, salary, RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS rnk, DENSE_RANK() OVER (PARTITION BY dept_id ORDER BY salary DESC) AS drnk FROM employees WHERE dept_id = 1 ORDER BY salary DESC, full_name;`,
+        hint: 'Add both `RANK() OVER (...) AS rnk` and `DENSE_RANK() OVER (...) AS drnk` with `WHERE dept_id = 1`.',
+        takeaway: 'Seeing `1, 2, 2` side by side helps you pick between `RANK()` (skips numbers) and `DENSE_RANK()` (no gaps).',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['dept_id', 'full_name', 'salary', 'rnk', 'drnk'] },
+      },
+      {
+        id: 'pg-window-rank-p2',
+        title: 'Running Total of Paid Invoices',
+        difficulty: 'Deep dive',
+        prompt: 'Calculate a running revenue total across `paid` invoices: return `id, invoice_code, amount`, and `SUM(amount) OVER (ORDER BY issued_at, id) AS running_total` ordered by `issued_at, id`.',
+        starterSql: `SELECT * FROM invoices;`,
+        solutionSql: `SELECT id, invoice_code, amount, SUM(amount) OVER (ORDER BY issued_at, id) AS running_total FROM invoices WHERE status = 'paid' ORDER BY issued_at, id;`,
+        expectedQuery: `SELECT id, invoice_code, amount, SUM(amount) OVER (ORDER BY issued_at, id) AS running_total FROM invoices WHERE status = 'paid' ORDER BY issued_at, id;`,
+        hint: 'Use `SUM(amount) OVER (ORDER BY issued_at, id) AS running_total` with `WHERE status = \'paid\'`.',
+        takeaway: 'Adding `ORDER BY` inside `SUM(...) OVER (...)` transforms a plain total into a cumulative running sum!',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['id', 'invoice_code', 'amount', 'running_total'] },
+      },
+    ],
     expectedQuery: `SELECT
   dept_id,
   full_name,
@@ -762,6 +1086,32 @@ WHERE action = 'api_error';`,
     solutionSql: `SELECT id, workspace_id, severity, created_at
 FROM audit_logs
 WHERE action = 'api_error';`,
+    practice: [
+      {
+        id: 'pg-explain-seq-scan-p1',
+        title: 'Measure Row Count by Action',
+        difficulty: 'Warm-up',
+        prompt: 'Before deciding what to index, check **data selectivity**! Group `audit_logs` by `action` and return `action, COUNT(*) AS row_count` sorted by `row_count DESC`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT action, COUNT(*) AS row_count FROM audit_logs GROUP BY action ORDER BY row_count DESC;`,
+        expectedQuery: `SELECT action, COUNT(*) AS row_count FROM audit_logs GROUP BY action ORDER BY row_count DESC;`,
+        hint: 'Group by `action` and sort `ORDER BY row_count DESC`.',
+        takeaway: 'Indexes help most when a filter matches a **small fraction** of rows (high selectivity).',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['action', 'row_count'] },
+      },
+      {
+        id: 'pg-explain-seq-scan-p2',
+        title: 'Count Unique Values (Cardinality)',
+        difficulty: 'Practice',
+        prompt: 'Check the cardinality of `action`, `severity`, and `workspace_id` in one query: `COUNT(DISTINCT action) AS actions, COUNT(DISTINCT severity) AS severities, COUNT(DISTINCT workspace_id) AS workspaces`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT COUNT(DISTINCT action) AS actions, COUNT(DISTINCT severity) AS severities, COUNT(DISTINCT workspace_id) AS workspaces FROM audit_logs;`,
+        expectedQuery: `SELECT COUNT(DISTINCT action) AS actions, COUNT(DISTINCT severity) AS severities, COUNT(DISTINCT workspace_id) AS workspaces FROM audit_logs;`,
+        hint: 'Use `COUNT(DISTINCT column)` for all three columns.',
+        takeaway: 'Low-cardinality columns (like 3 severities) rarely benefit from a standalone B-Tree index — combine them in a composite index instead.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['actions', 'severities', 'workspaces'] },
+      },
+    ],
     expectedQuery: `SELECT id, workspace_id, severity, created_at
 FROM audit_logs
 WHERE action = 'api_error';`,
@@ -831,6 +1181,32 @@ WHERE EXTRACT(YEAR FROM created_at) = 2026;`,
     solutionSql: `SELECT id, workspace_id, action, created_at
 FROM audit_logs
 WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
+    practice: [
+      {
+        id: 'pg-explain-extract-p1',
+        title: 'Sargable Single-Month Range',
+        difficulty: 'Warm-up',
+        prompt: 'Write an index-friendly range for **January 2026 only** (avoid `EXTRACT`): return `COUNT(*) AS jan_count` from `audit_logs`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT COUNT(*) AS jan_count FROM audit_logs WHERE created_at >= '2026-01-01' AND created_at < '2026-02-01';`,
+        expectedQuery: `SELECT COUNT(*) AS jan_count FROM audit_logs WHERE created_at >= '2026-01-01' AND created_at < '2026-02-01';`,
+        hint: 'Use `>= \'2026-01-01\' AND < \'2026-02-01\'` so every microsecond of Jan 31 is included!',
+        takeaway: 'Half-open intervals (`>= start AND < next_month`) eliminate leap-year and `23:59:59` edge-case bugs completely.',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['jan_count'] },
+      },
+      {
+        id: 'pg-explain-extract-p2',
+        title: 'Compare Row Counts Across Years',
+        difficulty: 'Practice',
+        prompt: 'Using `FILTER (WHERE ...)` with sargable ranges, count rows for `2024`, `2025`, and `2026` (`y2024, y2025, y2026`) in one scan of `audit_logs`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT COUNT(*) FILTER (WHERE created_at >= '2024-01-01' AND created_at < '2025-01-01') AS y2024, COUNT(*) FILTER (WHERE created_at >= '2025-01-01' AND created_at < '2026-01-01') AS y2025, COUNT(*) FILTER (WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01') AS y2026 FROM audit_logs;`,
+        expectedQuery: `SELECT COUNT(*) FILTER (WHERE created_at >= '2024-01-01' AND created_at < '2025-01-01') AS y2024, COUNT(*) FILTER (WHERE created_at >= '2025-01-01' AND created_at < '2026-01-01') AS y2025, COUNT(*) FILTER (WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01') AS y2026 FROM audit_logs;`,
+        hint: 'Write three `COUNT(*) FILTER (WHERE created_at >= ... AND created_at < ...)` expressions.',
+        takeaway: 'Notice how `2026` is only ~10% of the table — which is why Postgres gladly switches from `Seq Scan` to your B-Tree index!',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['y2024', 'y2025', 'y2026'] },
+      },
+    ],
     expectedQuery: `SELECT id, workspace_id, action, created_at
 FROM audit_logs
 WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
@@ -897,6 +1273,32 @@ WHERE created_at >= '2026-01-01' AND created_at < '2027-01-01';`,
     solutionSql: `SELECT id, action, payload
 FROM audit_logs
 WHERE payload @> '{"status": 500}'::jsonb;`,
+    practice: [
+      {
+        id: 'pg-gin-jsonb-p1',
+        title: 'Multi-Key JSONB Containment',
+        difficulty: 'Warm-up',
+        prompt: 'Count how many `audit_logs` rows match **both** `"status": 500` **and** `"source": "api"` inside `payload` (`api_500_count`) using a single `@>` operator.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT COUNT(*) AS api_500_count FROM audit_logs WHERE payload @> '{"status": 500, "source": "api"}'::jsonb;`,
+        expectedQuery: `SELECT COUNT(*) AS api_500_count FROM audit_logs WHERE payload @> '{"status": 500, "source": "api"}'::jsonb;`,
+        hint: 'Combine both keys in one object: `WHERE payload @> \'{"status": 500, "source": "api"}\'::jsonb`.',
+        takeaway: 'One GIN index handles arbitrary combinations of keys inside `@>` — no separate composite index per pair needed!',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['api_500_count'] },
+      },
+      {
+        id: 'pg-gin-jsonb-p2',
+        title: 'Group Logs by JSONB Field',
+        difficulty: 'Practice',
+        prompt: 'Count `audit_logs` by `payload ->> \'source\' AS source` (`COUNT(*) AS log_count`) ordered by `log_count DESC, source ASC`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT payload ->> 'source' AS source, COUNT(*) AS log_count FROM audit_logs GROUP BY source ORDER BY log_count DESC, source ASC;`,
+        expectedQuery: `SELECT payload ->> 'source' AS source, COUNT(*) AS log_count FROM audit_logs GROUP BY source ORDER BY log_count DESC, source ASC;`,
+        hint: 'Select `payload ->> \'source\' AS source, COUNT(*) AS log_count` and `GROUP BY source`.',
+        takeaway: 'You can group, sort, and aggregate straight on extracted JSONB text fields just like ordinary columns.',
+        assertion: { mode: 'rows', orderMatters: true, requireColumns: ['source', 'log_count'] },
+      },
+    ],
     expectedQuery: `SELECT id, action, payload
 FROM audit_logs
 WHERE payload @> '{"status": 500}'::jsonb;`,
@@ -964,6 +1366,32 @@ FROM audit_logs
 WHERE action = 'api_error'
   AND severity = 'error'
   AND created_at >= '2026-01-01';`,
+    practice: [
+      {
+        id: 'pg-composite-index-p1',
+        title: 'Leftmost Prefix Slice',
+        difficulty: 'Warm-up',
+        prompt: 'Count rows matching the first two columns of `(action, severity, created_at)`: `action = \'api_error\'` and `severity = \'error\'` (`err_count`).',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT COUNT(*) AS err_count FROM audit_logs WHERE action = 'api_error' AND severity = 'error';`,
+        expectedQuery: `SELECT COUNT(*) AS err_count FROM audit_logs WHERE action = 'api_error' AND severity = 'error';`,
+        hint: 'Filter `WHERE action = \'api_error\' AND severity = \'error\'`.',
+        takeaway: 'One composite index `(action, severity, created_at)` serves both 2-column and 3-column prefix lookups!',
+        assertion: { mode: 'rows', orderMatters: false, requireColumns: ['err_count'] },
+      },
+      {
+        id: 'pg-composite-index-p2',
+        title: 'Latest 5 Critical API Errors',
+        difficulty: 'Deep dive',
+        prompt: 'Return the **5 most recent** `api_error` logs with `severity = \'error\'` (`id, workspace_id, created_at`), sorted by `created_at DESC LIMIT 5`.',
+        starterSql: `SELECT * FROM audit_logs;`,
+        solutionSql: `SELECT id, workspace_id, created_at FROM audit_logs WHERE action = 'api_error' AND severity = 'error' ORDER BY created_at DESC LIMIT 5;`,
+        expectedQuery: `SELECT id, workspace_id, created_at FROM audit_logs WHERE action = 'api_error' AND severity = 'error' ORDER BY created_at DESC LIMIT 5;`,
+        hint: 'Add `ORDER BY created_at DESC LIMIT 5` — PostgreSQL walks the composite index backwards!',
+        takeaway: 'A B-Tree index sorted by `(action, severity, created_at)` can satisfy `ORDER BY created_at DESC LIMIT 5` with zero extra sort!',
+        assertion: { mode: 'rows', orderMatters: true },
+      },
+    ],
     expectedQuery: `SELECT id, action, severity, created_at
 FROM audit_logs
 WHERE action = 'api_error'

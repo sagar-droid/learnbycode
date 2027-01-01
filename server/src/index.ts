@@ -66,6 +66,18 @@ app.get('/api/tracks/:trackId/bootstrap', async (req, res) => {
         buggySql: c.buggySql,
         syntaxBlocks: c.syntaxBlocks,
         context: c.context,
+        practice: c.practice?.map((p) => ({
+          id: p.id,
+          title: p.title,
+          difficulty: p.difficulty,
+          prompt: p.prompt,
+          starterSql: p.starterSql,
+          buggySql: p.buggySql,
+          solutionSql: p.solutionSql,
+          hint: p.hint,
+          takeaway: p.takeaway,
+          assertion: p.assertion,
+        })),
         solutionSql: c.solutionSql,
         hints: c.hints,
         whyItWorks: c.whyItWorks,
@@ -136,14 +148,32 @@ app.post('/api/tracks/:trackId/verify', async (req, res) => {
   const track = getTrack(req.params.trackId);
   if (!track) return res.status(404).json({ error: 'Track not found' });
 
-  const { challengeId, sql } = req.body || {};
+  const { challengeId, drillId, sql } = req.body || {};
   const challenge = track.challenges.find((c) => c.id === challengeId);
   if (!challenge) return res.status(404).json({ error: 'Challenge not found' });
+
+  let targetChallenge = challenge;
+  if (drillId) {
+    const drill = challenge.practice?.find((p) => p.id === drillId);
+    if (!drill) return res.status(404).json({ error: 'Practice drill not found' });
+    targetChallenge = {
+      ...challenge,
+      id: drill.id,
+      title: drill.title,
+      prompt: drill.prompt,
+      starterSql: drill.starterSql,
+      buggySql: drill.buggySql,
+      solutionSql: drill.solutionSql,
+      expectedQuery: drill.expectedQuery,
+      whyItWorks: drill.takeaway,
+      assertion: drill.assertion || { mode: 'rows', orderMatters: false },
+    };
+  }
 
   try {
     const result = await track.engine.verifyChallenge(
       resolveSessionId(req),
-      challenge,
+      targetChallenge,
       typeof sql === 'string' ? sql : ''
     );
     res.json(result);

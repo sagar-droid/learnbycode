@@ -47,12 +47,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ sql, includeTrace: true, includeExplain: true }),
     }),
-  verify: (trackId: string, challengeId: string, sql: string) =>
+  verify: (trackId: string, challengeId: string, sql: string, drillId?: string | null) =>
     request<{ bundle: ExecutionBundle; verification: VerificationResult }>(
       `/api/tracks/${trackId}/verify`,
       {
         method: 'POST',
-        body: JSON.stringify({ challengeId, sql }),
+        body: JSON.stringify({ challengeId, drillId: drillId || undefined, sql }),
       }
     ),
   resetSandbox: (trackId = 'mysql-8.4') =>

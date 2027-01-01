@@ -198,6 +198,20 @@ export interface LessonContext {
   compareNote?: ComparisonNote;
 }
 
+export interface PracticeDrill {
+  id: string;
+  title: string;
+  difficulty: 'Warm-up' | 'Practice' | 'Deep dive';
+  prompt: string;
+  starterSql: string;
+  buggySql?: string;
+  solutionSql: string;
+  expectedQuery: string;
+  hint: string;
+  takeaway: string;
+  assertion?: ChallengeAssertion;
+}
+
 export interface Challenge {
   id: string;
   number: number;
@@ -213,6 +227,7 @@ export interface Challenge {
   buggySql?: string;
   syntaxBlocks?: SyntaxBlock[];
   context?: LessonContext;
+  practice?: PracticeDrill[];
   solutionSql: string;
   expectedQuery?: string; // Executed on template DB to compute canonical expected result
   setupSql?: string; // Optional extra note/reset needed
