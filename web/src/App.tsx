@@ -17,8 +17,17 @@ import { TablesDrawer } from './components/TablesDrawer';
 import { SqlEditor, ThemeMode } from './components/SqlEditor';
 import { ResultsPane } from './components/ResultsPane';
 import { InternalsDrawer } from './components/InternalsDrawer';
+import { HomePage } from './components/HomePage';
+import { MySqlIntroPage } from './components/MySqlIntroPage';
+import { GitIntroPage } from './components/GitIntroPage';
+import { GitWorkbench } from './components/GitWorkbench';
+import { gitLessons } from './tracks/git/gitChallenges';
+import { AppRoute, buildPath, parseRoute } from './router';
+
+type AppView = 'home' | 'mysql-intro' | 'workbench' | 'git-intro' | 'git-workbench';
 
 const SOLVED_KEY = 'lbc_solved_mysql_v1';
+const GIT_SOLVED_KEY = 'lbc_solved_git_v1';
 const THEME_KEY = 'lbc_theme';
 const PLAYGROUND_SQL = `-- Try typing any SELECT query — results update live as you type!
 SELECT id, order_code, status, total_amount
@@ -54,7 +63,56 @@ export default function App() {
   const [challenges, setChallenges] = useState<Challenge[]>([]);
   const [commands, setCommands] = useState<CommandReference[]>([]);
 
-  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
+  const initialRoute = useRef<AppRoute>(parseRoute(window.location.pathname)).current;
+
+  const [view, setView] = useState<AppView>(() => {
+    if (initialRoute.view === 'mysql-intro') return 'mysql-intro';
+    if (initialRoute.view === 'mysql-lesson' || initialRoute.view === 'mysql-playground') return 'workbench';
+    if (initialRoute.view === 'git-intro') return 'git-intro';
+    if (initialRoute.view === 'git-lesson' || initialRoute.view === 'git-sandbox') return 'git-workbench';
+    return 'home';
+  });
+  const [activeChallengeId, setActiveChallengeId] = useState<string | null>(() =>
+    initialRoute.view === 'mysql-lesson' ? initialRoute.lessonId : null
+  );
+  const [activeGitLessonId, setActiveGitLessonId] = useState<string | null>(() =>
+    initialRoute.view === 'git-lesson'
+      ? initialRoute.lessonId
+      : initialRoute.view === 'git-sandbox'
+      ? null
+      : gitLessons[0]?.id || null
+  );
+
+  const navigate = useCallback((route: AppRoute, replace = false) => {
+    const nextPath = buildPath(route);
+    if (window.location.pathname !== nextPath) {
+      if (replace) {
+        window.history.replaceState(null, '', nextPath);
+      } else {
+        window.history.pushState(null, '', nextPath);
+      }
+    }
+    if (route.view === 'home') {
+      setView('home');
+    } else if (route.view === 'mysql-intro') {
+      setView('mysql-intro');
+    } else if (route.view === 'mysql-playground') {
+      setActiveChallengeId(null);
+      setView('workbench');
+    } else if (route.view === 'mysql-lesson') {
+      setActiveChallengeId(route.lessonId);
+      setView('workbench');
+    } else if (route.view === 'git-intro') {
+      setView('git-intro');
+    } else if (route.view === 'git-sandbox') {
+      setActiveGitLessonId(null);
+      setView('git-workbench');
+    } else if (route.view === 'git-lesson') {
+      setActiveGitLessonId(route.lessonId);
+      setView('git-workbench');
+    }
+    window.scrollTo(0, 0);
+  }, []);
   const [sql, setSql] = useState<string>(PLAYGROUND_SQL);
   const [liveEnabled, setLiveEnabled] = useState<boolean>(true);
   const [theme, setTheme] = useState<ThemeMode>(() => {
@@ -101,9 +159,22 @@ export default function App() {
     }
   });
 
+  const [gitSolvedIds, setGitSolvedIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(GIT_SOLVED_KEY);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
+
   useEffect(() => {
     localStorage.setItem(SOLVED_KEY, JSON.stringify(Array.from(solvedIds)));
   }, [solvedIds]);
+
+  useEffect(() => {
+    localStorage.setItem(GIT_SOLVED_KEY, JSON.stringify(Array.from(gitSolvedIds)));
+  }, [gitSolvedIds]);
 
   const refreshSchema = useCallback(async () => {
     try {
@@ -159,7 +230,7 @@ export default function App() {
     [refreshSchema]
   );
 
-  // Initial bootstrap — starts on Lesson 1 ("0. Start Here") and runs it live immediately!
+  // Initial bootstrap — respects the URL route so refreshing any lesson stays right on that lesson!
   useEffect(() => {
     async function init() {
       try {
@@ -167,7 +238,24 @@ export default function App() {
         setSchema(boot.schema);
         setChallenges(boot.challenges);
         setCommands(boot.commands);
-        if (boot.challenges.length > 0) {
+        if (initialRoute.view === 'mysql-playground') {
+          setActiveChallengeId(null);
+          skipNextAutoRunRef.current = true;
+          setSql(PLAYGROUND_SQL);
+          executeQuery(PLAYGROUND_SQL);
+        } else if (initialRoute.view === 'mysql-lesson') {
+          const target =
+            boot.challenges.find((c) => c.id === initialRoute.lessonId) ||
+            boot.challenges[0];
+          if (target) {
+            setActiveChallengeId(target.id);
+            skipNextAutoRunRef.current = true;
+            setSql(target.starterSql);
+            if (isSafeAutoRunSql(target.starterSql)) {
+              executeQuery(target.starterSql);
+            }
+          }
+        } else if (boot.challenges.length > 0) {
           const first = boot.challenges[0];
           setActiveChallengeId(first.id);
           skipNextAutoRunRef.current = true;
@@ -186,9 +274,47 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced live execution as user types — only safe read-only queries auto-run!
+  // Sync browser Back / Forward buttons cleanly
   useEffect(() => {
-    if (loading || !liveEnabled) return;
+    const onPopState = () => {
+      const r = parseRoute(window.location.pathname);
+      if (r.view === 'home') setView('home');
+      else if (r.view === 'mysql-intro') setView('mysql-intro');
+      else if (r.view === 'mysql-playground') {
+        setActiveChallengeId(null);
+        setVerification(null);
+        setDisplayBundle(null);
+        setView('workbench');
+        skipNextAutoRunRef.current = true;
+        setSql(PLAYGROUND_SQL);
+        executeQuery(PLAYGROUND_SQL);
+      } else if (r.view === 'mysql-lesson') {
+        const target = challenges.find((c) => c.id === r.lessonId);
+        if (target) {
+          setActiveChallengeId(target.id);
+          setVerification(null);
+          setDisplayBundle(null);
+          skipNextAutoRunRef.current = true;
+          setSql(target.starterSql);
+          if (isSafeAutoRunSql(target.starterSql)) executeQuery(target.starterSql);
+        }
+        setView('workbench');
+      } else if (r.view === 'git-intro') setView('git-intro');
+      else if (r.view === 'git-sandbox') {
+        setActiveGitLessonId(null);
+        setView('git-workbench');
+      } else if (r.view === 'git-lesson') {
+        setActiveGitLessonId(r.lessonId);
+        setView('git-workbench');
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [challenges, executeQuery]);
+
+  // Debounced live execution as user types — only runs when workbench is active & query is read-only!
+  useEffect(() => {
+    if (view !== 'workbench' || loading || !liveEnabled) return;
     if (skipNextAutoRunRef.current) {
       skipNextAutoRunRef.current = false;
       return;
@@ -210,7 +336,7 @@ export default function App() {
     }, 300);
 
     return () => window.clearTimeout(timer);
-  }, [sql, liveEnabled, loading, executeQuery]);
+  }, [sql, liveEnabled, loading, view, executeQuery]);
 
   const challengeIndex = challenges.findIndex((c) => c.id === activeChallengeId);
   const activeChallenge = challengeIndex >= 0 ? challenges[challengeIndex] : null;
@@ -274,6 +400,7 @@ export default function App() {
     setVerification(null);
     setDisplayBundle(null);
     loadSqlAndRunImmediately(ch.starterSql);
+    navigate({ view: 'mysql-lesson', lessonId: ch.id });
   };
 
   const handleSelectChallengeById = (id: string) => {
@@ -318,6 +445,100 @@ export default function App() {
     }
   };
 
+  const toggleTheme = () => setTheme((t) => (t === 'light' ? 'dark' : 'light'));
+
+  const handleOpenLessonFromIntro = (challengeId: string) => {
+    const found = challenges.find((c) => c.id === challengeId);
+    if (found) {
+      setActiveChallengeId(found.id);
+      setVerification(null);
+      setDisplayBundle(null);
+      loadSqlAndRunImmediately(found.starterSql);
+    }
+    navigate({ view: 'mysql-lesson', lessonId: challengeId });
+  };
+
+  const handleOpenPlaygroundFromIntro = () => {
+    setActiveChallengeId(null);
+    setVerification(null);
+    setDisplayBundle(null);
+    loadSqlAndRunImmediately(PLAYGROUND_SQL);
+    navigate({ view: 'mysql-playground' });
+  };
+
+  if (view === 'home') {
+    return (
+      <HomePage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        solvedCount={solvedIds.size}
+        gitSolvedCount={gitSolvedIds.size}
+        onSelectTrack={(trackId) => {
+          if (trackId === 'mysql-8.4') {
+            navigate({ view: 'mysql-intro' });
+          } else if (trackId === 'git') {
+            navigate({ view: 'git-intro' });
+          }
+        }}
+        onStartMysqlDirect={() => {
+          const id = activeChallengeId || challenges[0]?.id;
+          if (id) handleOpenLessonFromIntro(id);
+          else navigate({ view: 'mysql-intro' });
+        }}
+      />
+    );
+  }
+
+  if (view === 'git-intro') {
+    return (
+      <GitIntroPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        solvedIds={gitSolvedIds}
+        onBackHome={() => navigate({ view: 'home' })}
+        onStartLesson={(lessonId) => navigate({ view: 'git-lesson', lessonId })}
+        onOpenSandbox={() => navigate({ view: 'git-sandbox' })}
+      />
+    );
+  }
+
+  if (view === 'git-workbench') {
+    return (
+      <GitWorkbench
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        initialLessonId={activeGitLessonId}
+        solvedIds={gitSolvedIds}
+        onMarkSolved={(id) =>
+          setGitSolvedIds((prev) => {
+            const next = new Set(prev);
+            next.add(id);
+            return next;
+          })
+        }
+        onLessonChange={(id) =>
+          id ? navigate({ view: 'git-lesson', lessonId: id }) : navigate({ view: 'git-sandbox' })
+        }
+        onGoHome={() => navigate({ view: 'home' })}
+        onOpenIntro={() => navigate({ view: 'git-intro' })}
+      />
+    );
+  }
+
+  if (view === 'mysql-intro') {
+    return (
+      <MySqlIntroPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        challenges={challenges}
+        solvedIds={solvedIds}
+        onBackHome={() => navigate({ view: 'home' })}
+        onStartLesson={handleOpenLessonFromIntro}
+        onOpenPlayground={handleOpenPlaygroundFromIntro}
+      />
+    );
+  }
+
   if (loading) {
     return (
       <div className="h-screen bg-surface-0 flex items-center justify-center text-ink-2 gap-3">
@@ -353,19 +574,16 @@ export default function App() {
         solvedCount={solvedIds.size}
         resetting={resetting}
         theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+        onToggleTheme={toggleTheme}
+        onGoHome={() => navigate({ view: 'home' })}
+        onOpenIntro={() => navigate({ view: 'mysql-intro' })}
         onOpenLessons={() => setLessonsOpen(true)}
         onOpenSchema={() => setTablesOpen(true)}
         onOpenInternals={() => {
           setActiveCommand(null);
           setInternalsOpen(true);
         }}
-        onSelectPlayground={() => {
-          setActiveChallengeId(null);
-          setVerification(null);
-          setDisplayBundle(null);
-          loadSqlAndRunImmediately(PLAYGROUND_SQL);
-        }}
+        onSelectPlayground={handleOpenPlaygroundFromIntro}
         onResetSandbox={handleResetSandbox}
       />
 

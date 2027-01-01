@@ -20,6 +20,8 @@ interface HeaderProps {
   resetting: boolean;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  onGoHome: () => void;
+  onOpenIntro: () => void;
   onOpenLessons: () => void;
   onOpenSchema: () => void;
   onOpenInternals: () => void;
@@ -35,6 +37,8 @@ export const Header: React.FC<HeaderProps> = ({
   resetting,
   theme,
   onToggleTheme,
+  onGoHome,
+  onOpenIntro,
   onOpenLessons,
   onOpenSchema,
   onOpenInternals,
@@ -49,8 +53,9 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="h-14 shrink-0 border-b border-surface-3 bg-surface-1 px-5 flex items-center justify-between gap-4 z-30">
       <div className="flex items-center gap-3 min-w-0">
         <button
-          onClick={onOpenLessons}
+          onClick={onGoHome}
           className="flex items-center gap-2.5 focus:outline-none group"
+          title="Back to Home"
         >
           <div className="w-8 h-8 rounded-lg bg-accent-muted border border-accent/25 flex items-center justify-center group-hover:border-accent/45 transition">
             <Database className="w-4 h-4 text-accent-soft" />
@@ -60,9 +65,13 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
         <span className="text-surface-4 hidden sm:inline">•</span>
-        <span className="text-xs text-ink-3 hidden sm:inline whitespace-nowrap">
+        <button
+          onClick={onOpenIntro}
+          className="text-xs text-ink-3 hover:text-ink-1 hidden sm:inline whitespace-nowrap transition"
+          title="About SQL & MySQL"
+        >
           MySQL 8.4
-        </span>
+        </button>
       </div>
 
       <button
@@ -131,6 +140,16 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={() => setMenuOpen(false)}
               />
               <div className="absolute right-0 mt-2 w-56 rounded-xl bg-surface-1 border border-surface-3 shadow-xl shadow-black/15 p-1.5 z-50">
+                <button
+                  onClick={() => {
+                    onOpenIntro();
+                    setMenuOpen(false);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg hover:bg-surface-2 text-xs text-ink-2 flex items-center gap-2.5 transition"
+                >
+                  <Database className="w-3.5 h-3.5 text-ink-3" />
+                  SQL &amp; MySQL Intro
+                </button>
                 <button
                   onClick={() => {
                     onSelectPlayground();
